@@ -13,12 +13,13 @@
 // limitations under the License.
 
 import Foundation
+import InferenceKit
 import QuackInterface
 
 /// Fetches, caches, and provides model lists for each provider profile.
 ///
 /// On first access for a given profile, the service attempts to query the
-/// provider's API via `ProviderPlatform.listModels(...)`. If the API call
+/// provider's API via `InferenceClient.discoverModels(provider:)`. If the API call
 /// succeeds and returns a non-empty list, the result is cached. Otherwise,
 /// the service falls back to `ProviderPlatform.knownModels`.
 ///
@@ -71,7 +72,16 @@ public final class ModelListService: ModelListServiceProtocol {
         inFlight.insert(profile.id)
         defer { inFlight.remove(profile.id) }
 
-        // Resolve connection details for the listModels call
+        // Local platforms and Vertex have no list-models endpoint to query;
+        // `models(for:)` keeps serving the known-models fallback.
+        switch profile.platform {
+        case .openAICompatible, .anthropic, .gemini:
+            break
+        case .foundationModels, .mlx, .vertexGemini:
+            return
+        }
+
+        // Resolve connection details for the discovery call
         let baseURL: URL? = {
             guard let urlString = profile.baseURL else { return nil }
             return URL(string: urlString)
@@ -80,30 +90,26 @@ public final class ModelListService: ModelListServiceProtocol {
             ? KeychainService.load(key: KeychainService.apiKeyKey(for: profile.id))
             : nil
 
+        guard let provider = profile.platform.providerConfiguration(
+            baseURL: baseURL,
+            apiKey: apiKey,
+            projectID: profile.projectID,
+            location: profile.location,
+            vertexAccessToken: nil
+        ) else {
+            return
+        }
+
         do {
-            let fetched = try await profile.platform.listModels(
-                baseURL: baseURL,
-                apiKey: apiKey,
-                projectID: profile.projectID,
-                location: profile.location
-            )
-            if fetched.isEmpty {
+            let fetched = try await InferenceClient.discoverModels(provider: provider)
+            if !fetched.isEmpty {
                 cache[profile.id] = CacheEntry(
-                    models: profile.platform.knownModels,
-                    fetchedAt: Date()
-                )
-            } else {
-                cache[profile.id] = CacheEntry(
-                    models: fetched,
+                    models: fetched.map(\.id),
                     fetchedAt: Date()
                 )
             }
         } catch {
-            // Network failure — fall back to known models
-            cache[profile.id] = CacheEntry(
-                models: profile.platform.knownModels,
-                fetchedAt: Date()
-            )
+            // Network failure — keep the known-models fallback
         }
     }
 

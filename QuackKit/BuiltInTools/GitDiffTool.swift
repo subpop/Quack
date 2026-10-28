@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import Foundation
-import AgentRunKit
 import QuackInterface
 
 /// Built-in tool that shows diffs from a Git repository's working tree or between refs.

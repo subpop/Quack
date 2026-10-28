@@ -13,13 +13,12 @@
 // limitations under the License.
 
 import Foundation
-import AgentRunKit
+import InferenceKit
 
 extension JSONValue {
     /// Parse a raw JSON string into a `JSONValue`.
     public static func parse(_ jsonString: String) -> JSONValue? {
-        guard let data = jsonString.data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(JSONValue.self, from: data)
+        try? JSONValue(parsing: jsonString)
     }
 
     /// Pretty-print the value as a JSON string.

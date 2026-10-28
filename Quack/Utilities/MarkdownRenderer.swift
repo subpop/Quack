@@ -77,9 +77,9 @@ enum MarkdownRenderer {
             return result
         }()
 
-        let document: Document = {
+        let document: Markdown.Document = {
             let s = signposter.beginInterval("parseAST", id: signposter.makeSignpostID(), "\(cleaned.count) chars")
-            let result = Document(parsing: cleaned)
+            let result = Markdown.Document(parsing: cleaned)
             signposter.endInterval("parseAST", s)
             return result
         }()
@@ -105,9 +105,9 @@ enum MarkdownRenderer {
             return result
         }()
 
-        let document: Document = {
+        let document: Markdown.Document = {
             let s = signposter.beginInterval("parseAST", id: signposter.makeSignpostID(), "\(cleaned.count) chars")
-            let result = Document(parsing: cleaned)
+            let result = Markdown.Document(parsing: cleaned)
             signposter.endInterval("parseAST", s)
             return result
         }()
@@ -267,7 +267,7 @@ struct AttributedStringMarkupVisitor: MarkupVisitor {
 
     // MARK: - Document
 
-    mutating func visitDocument(_ document: Document) -> AttributedString {
+    mutating func visitDocument(_ document: Markdown.Document) -> AttributedString {
         var result = AttributedString()
         let children = Array(document.children)
         for (index, child) in children.enumerated() {

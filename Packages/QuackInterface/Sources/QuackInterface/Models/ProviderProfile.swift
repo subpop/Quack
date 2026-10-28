@@ -103,8 +103,6 @@ public final class ProviderProfile {
             iconName = "gemini"; iconIsCustom = true; iconColorName = "blue"
         case .vertexGemini:
             iconName = "cloud"; iconIsCustom = false; iconColorName = "indigo"
-        case .vertexAnthropic:
-            iconName = "cloud"; iconIsCustom = false; iconColorName = "purple"
         case .mlx:
             iconName = "cpu"; iconIsCustom = false; iconColorName = "teal"
         }
@@ -272,17 +270,6 @@ public final class ProviderProfile {
                 contextWindowSize: 1_048_576,
                 projectID: "my-project",
                 location: "us-central1"
-            ),
-            ProviderProfile(
-                name: "Vertex AI (Claude)",
-                platform: .vertexAnthropic,
-                sortOrder: 6,
-                requiresAPIKey: false,
-                defaultModel: "claude-sonnet-4-6",
-                maxTokens: 40_000,
-                contextWindowSize: 200_000,
-                projectID: "my-project",
-                location: "us-east5"
             ),
         ]
     }

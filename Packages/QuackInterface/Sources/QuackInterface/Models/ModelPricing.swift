@@ -192,7 +192,6 @@ extension ProviderPlatform {
         case .anthropic: ["anthropic"]
         case .gemini: ["google"]
         case .vertexGemini: ["google-vertex", "google"]
-        case .vertexAnthropic: ["google-vertex-anthropic", "anthropic"]
         case .foundationModels: []
         case .mlx: []
         }

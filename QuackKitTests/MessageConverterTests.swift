@@ -1,45 +1,54 @@
+// Copyright 2026 Link Dupont
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 import Testing
 import Foundation
+import InferenceKit
 @testable import QuackKit
 
 @MainActor
 struct MessageConverterTests {
     @Test func convertUserMessage() {
         let record = ChatMessageRecord(role: .user, content: "Hello")
-        let messages = MessageConverter.toChatMessages([record])
+        let (systemParts, messages) = MessageConverter.toMessages([record])
+        #expect(systemParts.isEmpty)
         #expect(messages.count == 1)
-        if case .user(let text) = messages[0] {
-            #expect(text == "Hello")
-        } else {
-            Issue.record("Expected user message")
+        #expect(messages[0].role == .user)
+        guard case .text(let text)? = messages[0].content.first else {
+            Issue.record("Expected a text block")
+            return
         }
+        #expect(text == "Hello")
     }
 
     @Test func convertSystemMessage() {
         let record = ChatMessageRecord(role: .system, content: "You are helpful")
-        let messages = MessageConverter.toChatMessages([record])
-        #expect(messages.count == 1)
-        if case .system(let text) = messages[0] {
-            #expect(text == "You are helpful")
-        } else {
-            Issue.record("Expected system message")
-        }
+        let (systemParts, messages) = MessageConverter.toMessages([record])
+        #expect(systemParts == ["You are helpful"])
+        #expect(messages.isEmpty)
     }
 
     @Test func convertAssistantMessage() {
         let record = ChatMessageRecord(role: .assistant, content: "Hi there!")
-        let messages = MessageConverter.toChatMessages([record])
+        let (_, messages) = MessageConverter.toMessages([record])
         #expect(messages.count == 1)
-        if case .assistant(let msg) = messages[0] {
-            #expect(msg.content == "Hi there!")
-            #expect(msg.toolCalls.isEmpty)
-        } else {
-            Issue.record("Expected assistant message")
-        }
+        #expect(messages[0].role == .assistant)
+        #expect(messages[0].content.compactMap(\.text) == ["Hi there!"])
     }
 
     @Test func convertToolMessage() {
-        // Tool message must be paired with a preceding assistant message containing the tool_use
+        // Tool message must be paired with a preceding assistant message containing the tool call
         // to survive repair. Create a proper pair.
         let toolCallsJSON = """
         [{"id":"tc_1","name":"readFile","arguments":"{}"}]
@@ -55,21 +64,22 @@ struct MessageConverterTests {
             toolCallId: "tc_1",
             toolName: "readFile"
         )
-        let messages = MessageConverter.toChatMessages([assistantRecord, toolRecord])
+        let (_, messages) = MessageConverter.toMessages([assistantRecord, toolRecord])
         // Should have assistant + tool
         #expect(messages.count == 2)
-        if case .tool(let id, let name, let content) = messages[1] {
-            #expect(id == "tc_1")
-            #expect(name == "readFile")
-            #expect(content == "file contents")
-        } else {
-            Issue.record("Expected tool message")
+        #expect(messages[1].role == .tool)
+        guard case .toolResult(let result)? = messages[1].content.first else {
+            Issue.record("Expected a tool result block")
+            return
         }
+        #expect(result.callID == "tc_1")
+        #expect(result.name == "readFile")
+        #expect(result.output == "file contents")
     }
 
     @Test func toolMessageWithoutIdIsSkipped() {
         let record = ChatMessageRecord(role: .tool, content: "orphan")
-        let messages = MessageConverter.toChatMessages([record])
+        let (_, messages) = MessageConverter.toMessages([record])
         #expect(messages.isEmpty)
     }
 
@@ -89,16 +99,17 @@ struct MessageConverterTests {
             toolCallId: "tc_1",
             toolName: "readFile"
         )
-        let messages = MessageConverter.toChatMessages([assistantRecord, toolRecord])
+        let (_, messages) = MessageConverter.toMessages([assistantRecord, toolRecord])
         // Should have assistant + tool (both preserved since they're paired)
         #expect(messages.count == 2)
-        if case .assistant(let msg) = messages[0] {
-            #expect(msg.toolCalls.count == 1)
-            #expect(msg.toolCalls[0].id == "tc_1")
-            #expect(msg.toolCalls[0].name == "readFile")
-        } else {
-            Issue.record("Expected assistant message with tool calls")
+        let toolCalls = messages[0].content.compactMap { block -> ToolCallBlock? in
+            if case .toolCall(let call) = block { return call }
+            return nil
         }
+        #expect(toolCalls.count == 1)
+        #expect(toolCalls[0].id == "tc_1")
+        #expect(toolCalls[0].name == "readFile")
+        #expect(toolCalls[0].arguments.contains("/tmp/test"))
     }
 
     @Test func convertAssistantWithReasoning() {
@@ -107,30 +118,12 @@ struct MessageConverterTests {
             content: "The answer is 42.",
             reasoning: "I need to think about this..."
         )
-        let messages = MessageConverter.toChatMessages([record])
-        if case .assistant(let msg) = messages[0] {
-            #expect(msg.reasoning?.content == "I need to think about this...")
-        } else {
-            Issue.record("Expected assistant message")
+        let (_, messages) = MessageConverter.toMessages([record])
+        guard case .thinking(let thinking)? = messages[0].content.first else {
+            Issue.record("Expected a thinking block first")
+            return
         }
-    }
-
-    @Test func convertAssistantWithTokenUsage() {
-        let record = ChatMessageRecord(
-            role: .assistant,
-            content: "Response",
-            inputTokens: 100,
-            outputTokens: 50,
-            reasoningTokens: 20
-        )
-        let messages = MessageConverter.toChatMessages([record])
-        if case .assistant(let msg) = messages[0] {
-            #expect(msg.tokenUsage?.input == 100)
-            #expect(msg.tokenUsage?.output == 50)
-            #expect(msg.tokenUsage?.reasoning == 20)
-        } else {
-            Issue.record("Expected assistant message")
-        }
+        #expect(thinking.text == "I need to think about this...")
     }
 
     @Test func repairOrphanedToolResults() {
@@ -139,11 +132,9 @@ struct MessageConverterTests {
             role: .tool, content: "orphan result",
             toolCallId: "nonexistent_tc", toolName: "someTool"
         )
-        let messages = MessageConverter.toChatMessages([assistantRecord, orphanToolRecord])
+        let (_, messages) = MessageConverter.toMessages([assistantRecord, orphanToolRecord])
         #expect(messages.count == 1)
-        if case .assistant = messages[0] {} else {
-            Issue.record("Expected only assistant message to remain")
-        }
+        #expect(messages[0].role == .assistant)
     }
 
     @Test func repairMissingToolResults() {
@@ -155,32 +146,46 @@ struct MessageConverterTests {
             content: "Reading file...",
             toolCallsJSON: toolCallsJSON
         )
-        let messages = MessageConverter.toChatMessages([assistantRecord])
+        let (_, messages) = MessageConverter.toMessages([assistantRecord])
         #expect(messages.count == 2)
-        if case .tool(let id, let name, let content) = messages[1] {
-            #expect(id == "tc_1")
-            #expect(name == "readFile")
-            #expect(content == "Tool call was interrupted.")
-        } else {
+        guard case .toolResult(let result)? = messages[1].content.first else {
             Issue.record("Expected synthetic tool result")
+            return
         }
+        #expect(result.callID == "tc_1")
+        #expect(result.name == "readFile")
+        #expect(result.output == "Tool call was interrupted.")
     }
 
-    @Test func toRecordFromAssistantMessage() {
-        let assistantMsg = AssistantMessage(
-            content: "Hello!",
-            toolCalls: [ToolCall(id: "tc_1", name: "tool", arguments: "{}")],
-            tokenUsage: TokenUsage(input: 10, output: 20, reasoning: 5),
-            reasoning: ReasoningContent(content: "thinking", signature: nil)
+    @Test func recordIDPreservedOnMessages() {
+        let record = ChatMessageRecord(role: .user, content: "Hello")
+        let (_, messages) = MessageConverter.toMessages([record])
+        #expect(messages[0].id == record.id)
+    }
+
+    @Test func userMessageAttachmentsFollowText() {
+        let attachment = Attachment(
+            type: .text,
+            mimeType: "text/plain",
+            data: Data("attached".utf8),
+            fileName: "notes.txt"
         )
-        let record = MessageConverter.toRecord(from: assistantMsg)
-        #expect(record.role == .assistant)
-        #expect(record.content == "Hello!")
-        #expect(record.reasoning == "thinking")
-        #expect(record.inputTokens == 10)
-        #expect(record.outputTokens == 20)
-        #expect(record.reasoningTokens == 5)
-        #expect(record.toolCallsJSON != nil)
+        let record = ChatMessageRecord(
+            role: .user,
+            content: "See attached.",
+            attachmentsJSON: encodeAttachments([attachment])
+        )
+        let (_, messages) = MessageConverter.toMessages([record])
+        #expect(messages[0].content.count == 2)
+        guard case .text("See attached.") = messages[0].content[0] else {
+            Issue.record("Expected the message text block first")
+            return
+        }
+        guard case .text(let attached) = messages[0].content[1] else {
+            Issue.record("Expected the inline text attachment second")
+            return
+        }
+        #expect(attached == "attached")
     }
 
     @Test func multipleMessagesConversion() {
@@ -189,7 +194,9 @@ struct MessageConverterTests {
             ChatMessageRecord(role: .user, content: "What is 2+2?"),
             ChatMessageRecord(role: .assistant, content: "4"),
         ]
-        let messages = MessageConverter.toChatMessages(records)
-        #expect(messages.count == 3)
+        let (systemParts, messages) = MessageConverter.toMessages(records)
+        #expect(systemParts == ["System prompt"])
+        #expect(messages.count == 2)
+        #expect(messages.map(\.role) == [.user, .assistant])
     }
 }

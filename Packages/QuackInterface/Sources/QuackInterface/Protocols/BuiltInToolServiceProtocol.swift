@@ -14,7 +14,7 @@
 
 import Foundation
 import SwiftUI
-import AgentRunKit
+import Foundation
 
 // MARK: - Promoted Types
 

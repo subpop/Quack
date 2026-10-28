@@ -16,7 +16,6 @@ import Foundation
 import Observation
 import QuackInterface
 import SwiftData
-import AgentRunKit
 
 /// A minimal no-op ``ChatServiceProtocol`` implementation for SwiftUI previews.
 @Observable

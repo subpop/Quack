@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import Foundation
-import AgentRunKit
 import QuackInterface
 
 /// Built-in tool that returns recent commit history from a Git repository.

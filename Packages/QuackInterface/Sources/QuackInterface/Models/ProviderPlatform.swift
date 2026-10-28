@@ -14,8 +14,7 @@
 
 import Foundation
 import SwiftUI
-import AgentRunKit
-import AgentRunKitFoundationModels
+import InferenceKit
 
 /// The API wire protocol used to communicate with a provider's backend.
 ///
@@ -39,9 +38,6 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// Gemini models on Google Cloud Vertex AI
     case vertexGemini = "vertex_gemini"
 
-    /// Anthropic Claude models on Google Cloud Vertex AI
-    case vertexAnthropic = "vertex_anthropic"
-
     /// MLX on-device inference via mlx-swift
     case mlx = "mlx"
 
@@ -56,7 +52,6 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
         case .foundationModels: "Apple Intelligence"
         case .gemini: "Gemini"
         case .vertexGemini: "Vertex AI (Gemini)"
-        case .vertexAnthropic: "Vertex AI (Claude)"
         case .mlx: "MLX (On-Device)"
         }
     }
@@ -88,7 +83,7 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     public var requiresAPIKey: Bool {
         switch self {
         case .openAICompatible, .anthropic, .gemini: true
-        case .foundationModels, .vertexGemini, .vertexAnthropic, .mlx: false
+        case .foundationModels, .vertexGemini, .mlx: false
         }
     }
 
@@ -96,7 +91,7 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     public var requiresBaseURL: Bool {
         switch self {
         case .openAICompatible, .anthropic: true
-        case .foundationModels, .gemini, .vertexGemini, .vertexAnthropic, .mlx: false
+        case .foundationModels, .gemini, .vertexGemini, .mlx: false
         }
     }
 
@@ -110,16 +105,13 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
 
     /// Whether this platform supports Anthropic-style prompt caching.
     public var supportsCaching: Bool {
-        switch self {
-        case .anthropic, .vertexAnthropic: true
-        default: false
-        }
+        self == .anthropic
     }
 
     /// Default maxTokens for this platform, sized to accommodate output after reasoning.
     public var defaultMaxTokens: Int {
         switch self {
-        case .anthropic, .vertexAnthropic: 40_000
+        case .anthropic: 40_000
         case .gemini, .vertexGemini: 40_000
         case .openAICompatible: 16_384
         case .foundationModels: 4_096
@@ -127,99 +119,125 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
         }
     }
 
-    // MARK: - Registered Client Factories
+    // MARK: - Registered Engine Factories
 
-    /// Closure registered at app startup to construct an MLX `LLMClient`.
+    /// Closure registered at app startup to construct an MLX inference engine.
     ///
     /// By using a registered closure instead of a direct import, this file
-    /// avoids importing `AgentRunKitMLX` / `MLXLMCommon`, keeping Metal-
+    /// avoids importing `InferenceKitMLX` / `MLXLMCommon`, keeping Metal-
     /// dependent code out of files that participate in Xcode Previews.
     ///
-    /// Parameters: `(container: Any?, model: String?, maxTokens: Int, contextWindowSize: Int?) -> (any LLMClient)?`
-    public nonisolated(unsafe) static var mlxClientFactory: ((Any?, String?, Int, Int?) -> (any LLMClient)?)?
+    /// Parameters: `(container: Any?, model: ModelConfiguration) -> (any InferenceEngine)?`
+    public nonisolated(unsafe) static var mlxEngineFactory: ((Any?, ModelConfiguration) -> (any InferenceEngine)?)?
 
-    /// Closure registered at app startup to construct an `LLMClient` for a
-    /// given platform.
+    /// Closure registered at app startup to construct a Foundation Models
+    /// inference engine, keeping the FoundationModels framework import out of
+    /// this package.
     ///
-    /// The main app target sets this at launch, wiring each platform case to
-    /// its concrete factory (e.g. `OpenAIClientFactory`, `AnthropicClientFactory`).
-    /// This keeps Metal / provider-specific imports out of the interface package.
-    ///
-    /// Parameters: `(platform, baseURL, apiKey, model, maxTokens, contextWindowSize, reasoningConfig, retryPolicy, cachingEnabled, projectID, location, mlxContainer) -> (any LLMClient)?`
-    public nonisolated(unsafe) static var clientFactory: ((
-        _ platform: ProviderPlatform,
-        _ baseURL: URL?,
-        _ apiKey: String?,
-        _ model: String,
-        _ maxTokens: Int,
-        _ contextWindowSize: Int?,
-        _ reasoningConfig: ReasoningConfig?,
-        _ retryPolicy: RetryPolicy,
-        _ cachingEnabled: Bool,
-        _ projectID: String?,
-        _ location: String?,
-        _ mlxContainer: Any?
-    ) -> (any LLMClient)?)?
+    /// Parameters: `(model: ModelConfiguration) -> (any InferenceEngine)?`
+    public nonisolated(unsafe) static var foundationModelsEngineFactory: ((ModelConfiguration) -> (any InferenceEngine)?)?
 
-    /// Closure registered at app startup to list models from a provider API.
-    ///
-    /// Parameters: `(platform, baseURL, apiKey, projectID, location) async throws -> [String]`
-    public nonisolated(unsafe) static var modelListFactory: ((
-        _ platform: ProviderPlatform,
-        _ baseURL: URL?,
-        _ apiKey: String?,
-        _ projectID: String?,
-        _ location: String?
-    ) async throws -> [String])?
+    // MARK: - Engine Construction
 
-    // MARK: - Client Construction
-
-    /// Construct an `LLMClient` for this platform from the given parameters.
+    /// The InferenceKit provider configuration describing this platform's
+    /// endpoint, wire format, and authentication. Returns `nil` for local
+    /// platforms and when required connection details are missing.
     ///
-    /// Returns `nil` if required configuration is missing (e.g. no API key, invalid URL).
-    /// Delegates to the registered `clientFactory` closure, which the main app
-    /// sets at startup to wire each platform to its concrete factory.
+    /// - Parameter vertexAccessToken: An Application Default Credentials
+    ///   access token, required by `.vertexGemini`. The caller fetches it
+    ///   (see `GoogleAuthService`); it stays fixed for the lifetime of the
+    ///   constructed engine.
+    public func providerConfiguration(
+        baseURL: URL?,
+        apiKey: String?,
+        projectID: String?,
+        location: String?,
+        vertexAccessToken: String?
+    ) -> ProviderConfiguration? {
+        switch self {
+        case .openAICompatible:
+            guard let baseURL else { return nil }
+            let authentication: Authentication = if let apiKey, !apiKey.isEmpty {
+                .bearer(apiKey)
+            } else {
+                .none
+            }
+            return ProviderConfiguration(
+                id: "openai-compatible",
+                displayName: displayName,
+                baseURL: baseURL,
+                wireFormatID: .openAIChatCompletions,
+                authentication: authentication
+            )
+
+        case .anthropic:
+            guard let apiKey, !apiKey.isEmpty else { return nil }
+            if let baseURL {
+                return .anthropic(apiKey: apiKey, baseURL: baseURL)
+            }
+            return .anthropic(apiKey: apiKey)
+
+        case .gemini:
+            guard let apiKey, !apiKey.isEmpty else { return nil }
+            return .gemini(apiKey: apiKey)
+
+        case .vertexGemini:
+            guard let projectID, !projectID.isEmpty,
+                  let location, !location.isEmpty,
+                  let vertexAccessToken, !vertexAccessToken.isEmpty else { return nil }
+            guard let url = URL(string: "https://\(location)-aiplatform.googleapis.com/v1/projects/\(projectID)/locations/\(location)/publishers/google") else {
+                return nil
+            }
+            return ProviderConfiguration(
+                id: "vertex-gemini",
+                displayName: displayName,
+                baseURL: url,
+                wireFormatID: .geminiGenerateContent,
+                authentication: .bearer(vertexAccessToken)
+            )
+
+        case .foundationModels, .mlx:
+            return nil
+        }
+    }
+
+    /// Construct an InferenceKit engine for this platform.
+    ///
+    /// Remote platforms build a `RemoteEngine` from the platform's provider
+    /// configuration. Local platforms delegate to engine factories registered
+    /// at app startup; returns `nil` when a factory is missing, required
+    /// configuration is absent, or (for `.mlx`) no model container is loaded.
     ///
     /// - Parameter mlxContainer: A pre-loaded MLX model container (type-erased).
     ///   Required for `.mlx`, ignored by all other platforms. Must be loaded via
     ///   `MLXModelService` before calling.
-    public func makeClient(
+    public func makeEngine(
+        model: ModelConfiguration,
         baseURL: URL?,
         apiKey: String?,
-        model: String,
-        maxTokens: Int,
-        contextWindowSize: Int?,
-        reasoningConfig: ReasoningConfig?,
-        retryPolicy: RetryPolicy,
-        cachingEnabled: Bool,
         projectID: String?,
         location: String?,
+        vertexAccessToken: String?,
         mlxContainer: Any? = nil
-    ) -> (any LLMClient)? {
-        return Self.clientFactory?(
-            self, baseURL, apiKey, model, maxTokens, contextWindowSize,
-            reasoningConfig, retryPolicy, cachingEnabled, projectID, location,
-            mlxContainer
-        )
-    }
+    ) -> (any InferenceEngine)? {
+        switch self {
+        case .openAICompatible, .anthropic, .gemini, .vertexGemini:
+            guard let provider = providerConfiguration(
+                baseURL: baseURL,
+                apiKey: apiKey,
+                projectID: projectID,
+                location: location,
+                vertexAccessToken: vertexAccessToken
+            ) else { return nil }
+            return RemoteEngine(provider: provider, model: model)
 
-    /// Query the provider's API for available model identifiers.
-    ///
-    /// Returns an array of model ID strings sorted alphabetically.
-    /// Returns an empty array if the platform doesn't support model listing,
-    /// signaling that the caller should fall back to `knownModels`.
-    public func listModels(
-        baseURL: URL?,
-        apiKey: String?,
-        projectID: String?,
-        location: String?
-    ) async throws -> [String] {
-        guard let factory = Self.modelListFactory else {
-            // Fall back to known models for platforms that don't list,
-            // or when no factory is registered (e.g. previews).
-            return []
+        case .foundationModels:
+            return Self.foundationModelsEngineFactory?(model)
+
+        case .mlx:
+            guard let mlxContainer else { return nil }
+            return Self.mlxEngineFactory?(mlxContainer, model)
         }
-        return try await factory(self, baseURL, apiKey, projectID, location)
     }
 
     /// Hardcoded fallback model list used when the provider API is unavailable
@@ -236,8 +254,6 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
             ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"]
         case .vertexGemini:
             ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"]
-        case .vertexAnthropic:
-            ["claude-opus-4-6", "claude-sonnet-4-6", "claude-sonnet-4-5@20250929", "claude-haiku-4-5@20251001"]
         case .mlx:
             mlxDownloadedModelIDsFromDisk()
         }

@@ -13,106 +13,132 @@
 // limitations under the License.
 
 import Foundation
-import AgentRunKit
+import InferenceKit
 import QuackInterface
 
 public enum MessageConverter {
-    /// Convert persisted SwiftData records to AgentRunKit ChatMessages for API calls.
-    public static func toChatMessages(_ records: [ChatMessageRecord]) -> [ChatMessage] {
-        var messages = records.compactMap { record -> ChatMessage? in
+    /// Convert persisted SwiftData records to InferenceKit messages for API
+    /// calls.
+    ///
+    /// System records are returned separately as system prompt parts, since
+    /// an `InferenceRequest` carries its system layer apart from the message
+    /// history. The converted messages keep the record IDs so callers can
+    /// correlate history messages back to persisted records.
+    public static func toMessages(_ records: [ChatMessageRecord]) -> (systemParts: [String], messages: [Message]) {
+        var systemParts: [String] = []
+        var messages: [Message] = []
+
+        for record in records {
             switch record.role {
             case .system:
-                return .system(record.content)
+                systemParts.append(record.content)
             case .user:
-                let attachments = decodeAttachments(from: record.attachmentsJSON)
-                if attachments.isEmpty {
-                    return .user(record.content)
-                } else {
-                    return .userMultimodal(contentParts(text: record.content, attachments: attachments))
+                var content: [ContentBlock] = []
+                if !record.content.isEmpty {
+                    content.append(.text(record.content))
                 }
-            case .assistant:
-                let toolCalls = decodeToolCalls(from: record.toolCallsJSON)
-                let reasoning: ReasoningContent? = if let text = record.reasoning {
-                    ReasoningContent(content: text, signature: nil)
-                } else {
-                    nil
-                }
-                let tokenUsage: TokenUsage? = if let input = record.inputTokens {
-                    TokenUsage(
-                        input: input,
-                        output: record.outputTokens ?? 0,
-                        reasoning: record.reasoningTokens ?? 0
-                    )
-                } else {
-                    nil
-                }
-                let message = AssistantMessage(
-                    content: record.content,
-                    toolCalls: toolCalls,
-                    tokenUsage: tokenUsage,
-                    reasoning: reasoning
+                content.append(
+                    contentsOf: contentBlocks(attachments: decodeAttachments(from: record.attachmentsJSON))
                 )
-                return .assistant(message)
+                messages.append(Message(id: record.id, role: .user, content: content))
+            case .assistant:
+                var content: [ContentBlock] = []
+                if let reasoning = record.reasoning {
+                    content.append(.thinking(ThinkingBlock(text: reasoning)))
+                }
+                if !record.content.isEmpty {
+                    content.append(.text(record.content))
+                }
+                for call in decodeToolCalls(from: record.toolCallsJSON) {
+                    content.append(
+                        .toolCall(ToolCallBlock(id: call.id, name: call.name, arguments: call.arguments))
+                    )
+                }
+                messages.append(Message(id: record.id, role: .assistant, content: content))
             case .tool:
                 guard let toolCallId = record.toolCallId,
                       let toolName = record.toolName
-                else { return nil }
-                return .tool(id: toolCallId, name: toolName, content: record.content)
+                else { continue }
+                messages.append(
+                    Message(
+                        id: record.id,
+                        role: .tool,
+                        content: [
+                            .toolResult(
+                                ToolResultBlock(callID: toolCallId, name: toolName, output: record.content)
+                            )
+                        ]
+                    )
+                )
             }
         }
 
-        // Ensure every tool_use has a matching tool_result and vice versa.
+        // Ensure every tool call has a matching tool result and vice versa.
         // This prevents API errors from corrupted persistence (e.g. stream
         // cancellation during tool execution).
         repairToolPairing(&messages)
 
-        return messages
+        return (systemParts, messages)
     }
 
-    /// Adds synthetic tool_result messages for orphaned tool_use blocks and
-    /// removes orphaned tool_result messages that have no matching tool_use.
-    private static func repairToolPairing(_ messages: inout [ChatMessage]) {
-        // Collect all tool_use ids from assistant messages and all tool_result
-        // ids from tool messages.
+    /// Adds synthetic tool result messages for orphaned tool calls and
+    /// removes orphaned tool result messages that have no matching tool call.
+    private static func repairToolPairing(_ messages: inout [Message]) {
+        // Collect all tool call ids from assistant messages and all tool
+        // result ids from tool messages.
         var toolUseIds = Set<String>()
         var toolResultIds = Set<String>()
 
         for message in messages {
-            switch message {
-            case .assistant(let msg):
-                for tc in msg.toolCalls {
-                    toolUseIds.insert(tc.id)
+            for block in message.content {
+                switch block {
+                case .toolCall(let call):
+                    toolUseIds.insert(call.id)
+                case .toolResult(let result):
+                    toolResultIds.insert(result.callID)
+                default:
+                    break
                 }
-            case .tool(let id, _, _):
-                toolResultIds.insert(id)
-            default:
-                break
             }
         }
 
-        // Remove tool_result messages that have no matching tool_use
+        // Remove tool result messages that have no matching tool call
         let orphanedResults = toolResultIds.subtracting(toolUseIds)
         if !orphanedResults.isEmpty {
-            messages.removeAll { msg in
-                if case .tool(let id, _, _) = msg {
-                    return orphanedResults.contains(id)
+            messages.removeAll { message in
+                message.content.contains { block in
+                    if case .toolResult(let result) = block {
+                        return orphanedResults.contains(result.callID)
+                    }
+                    return false
                 }
-                return false
             }
         }
 
-        // Add synthetic tool_result messages for tool_use without results.
+        // Add synthetic tool result messages for tool calls without results.
         // Insert them right after the assistant message that contains the
-        // tool_use, maintaining correct message ordering.
+        // tool call, maintaining correct message ordering.
         let missingResults = toolUseIds.subtracting(toolResultIds)
         if !missingResults.isEmpty {
-            var insertions: [(index: Int, message: ChatMessage)] = []
+            var insertions: [(index: Int, message: Message)] = []
             for (i, message) in messages.enumerated() {
-                if case .assistant(let msg) = message {
-                    for tc in msg.toolCalls where missingResults.contains(tc.id) {
+                guard message.role == .assistant else { continue }
+                for block in message.content {
+                    if case .toolCall(let call) = block, missingResults.contains(call.id) {
                         insertions.append((
                             index: i + 1,
-                            message: .tool(id: tc.id, name: tc.name, content: "Tool call was interrupted.")
+                            message: Message(
+                                role: .tool,
+                                content: [
+                                    .toolResult(
+                                        ToolResultBlock(
+                                            callID: call.id,
+                                            name: call.name,
+                                            output: "Tool call was interrupted."
+                                        )
+                                    )
+                                ]
+                            )
                         ))
                     }
                 }
@@ -122,20 +148,6 @@ public enum MessageConverter {
                 messages.insert(insertion.message, at: min(insertion.index, messages.count))
             }
         }
-    }
-
-    /// Create a ChatMessageRecord from an AssistantMessage response.
-    public static func toRecord(from assistant: AssistantMessage) -> ChatMessageRecord {
-        let toolCallsJSON = encodeToolCalls(assistant.toolCalls)
-        return ChatMessageRecord(
-            role: .assistant,
-            content: assistant.content,
-            reasoning: assistant.reasoning?.content,
-            inputTokens: assistant.tokenUsage?.input,
-            outputTokens: assistant.tokenUsage?.output,
-            reasoningTokens: assistant.tokenUsage?.reasoning,
-            toolCallsJSON: toolCallsJSON
-        )
     }
 
     // MARK: - Tool Call Serialization
@@ -159,7 +171,7 @@ public enum MessageConverter {
         }
     }
 
-    private static func decodeToolCalls(from json: String?) -> [ToolCall] {
+    static func decodeToolCalls(from json: String?) -> [ToolCall] {
         guard let json, !json.isEmpty,
               let data = json.data(using: .utf8),
               let calls = try? JSONDecoder().decode([ToolCallData].self, from: data)
@@ -167,7 +179,7 @@ public enum MessageConverter {
         return calls.map { ToolCall(id: $0.id, name: $0.name, arguments: $0.arguments ?? "{}") }
     }
 
-    private static func encodeToolCalls(_ toolCalls: [ToolCall]) -> String? {
+    static func encodeToolCalls(_ toolCalls: [ToolCall]) -> String? {
         guard !toolCalls.isEmpty else { return nil }
         let data = toolCalls.map { ToolCallData(id: $0.id, name: $0.name, arguments: $0.arguments) }
         guard let jsonData = try? JSONEncoder().encode(data),
@@ -176,25 +188,25 @@ public enum MessageConverter {
         return json
     }
 
-    // MARK: - Content Parts
+    // MARK: - Content Blocks
 
-    /// Build an array of `ContentPart` values from message text and attachments.
-    public static func contentParts(text: String, attachments: [Attachment]) -> [ContentPart] {
-        var parts: [ContentPart] = []
-        if !text.isEmpty {
-            parts.append(.text(text))
-        }
-        for attachment in attachments {
+    /// Build message content blocks from attachments. Text attachments are
+    /// inlined as text blocks; images and PDFs become their block types.
+    public static func contentBlocks(attachments: [Attachment]) -> [ContentBlock] {
+        attachments.compactMap { attachment in
             switch attachment.type {
             case .image:
-                parts.append(.imageBase64(data: attachment.data, mimeType: attachment.mimeType))
+                return ContentBlock.image(ImageBlock(data: attachment.data, mediaType: attachment.mimeType))
             case .pdf:
-                parts.append(.pdfBase64(data: attachment.data))
+                return ContentBlock.file(FileBlock(
+                    data: attachment.data,
+                    filename: attachment.fileName ?? "attachment.pdf",
+                    mediaType: "application/pdf"
+                ))
             case .text, .markdown:
-                guard let text = String(data: attachment.data, encoding: .utf8) else { continue }
-                parts.append(.text(text))
+                guard let text = String(data: attachment.data, encoding: .utf8) else { return nil }
+                return ContentBlock.text(text)
             }
         }
-        return parts
     }
 }

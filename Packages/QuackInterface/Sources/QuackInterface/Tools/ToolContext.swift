@@ -13,20 +13,11 @@
 // limitations under the License.
 
 import Foundation
-import AgentRunKit
-import AgentRunKitFoundationModels
-import QuackInterface
 
-/// Factory utilities for Apple Foundation Models (on-device inference).
-///
-/// Used by `ProviderPlatform.foundationModels` to construct clients.
-/// No model listing is needed — the on-device model is the only option.
-public enum FoundationModelsClientFactory {
+/// A protocol for injecting dependencies into tool executors.
+public protocol ToolContext: Sendable {}
 
-    public static func makeClient() -> (any LLMClient)? {
-        return FoundationModelsClient<QuackToolContext>(
-            tools: [] as [any AnyTool<QuackToolContext>],
-            context: QuackToolContext()
-        )
-    }
+/// A stateless ToolContext for tools that need no dependencies.
+public struct EmptyContext: ToolContext {
+    public init() {}
 }

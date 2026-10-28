@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.4
 
 import PackageDescription
 
@@ -9,14 +9,15 @@ let package = Package(
         .library(name: "QuackInterface", targets: ["QuackInterface"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Tom-Ryder/AgentRunKit", from: "4.0.0")
+        // Local path while InferenceKit is in development alongside Quack;
+        // will become a versioned git reference once published.
+        .package(path: "../../../InferenceKit")
     ],
     targets: [
         .target(
             name: "QuackInterface",
             dependencies: [
-                .product(name: "AgentRunKit", package: "AgentRunKit"),
-                .product(name: "AgentRunKitFoundationModels", package: "AgentRunKit")
+                .product(name: "InferenceKit", package: "InferenceKit")
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         )

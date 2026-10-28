@@ -13,9 +13,9 @@
 // limitations under the License.
 
 import Foundation
-import Hub
+import InferenceKit
+import InferenceKitMLX
 import MLXLMCommon
-import MLXLLM
 import os
 import QuackInterface
 
@@ -27,7 +27,8 @@ import QuackInterface
 /// loading state are published for UI binding.
 ///
 /// Conforms to ``MLXModelProviding`` so that views interact with it
-/// through ``MLXModelServiceBox`` without importing any MLX frameworks.
+/// through the QuackInterface protocol without importing any MLX
+/// frameworks.
 @Observable
 @MainActor
 public final class MLXModelService: MLXModelProviding {
@@ -38,7 +39,7 @@ public final class MLXModelService: MLXModelProviding {
     /// The HuggingFace model identifier currently loaded (or being loaded).
     public private(set) var loadedModelID: String?
 
-    /// The loaded model container, ready for use by `MLXClientFactory`.
+    /// The loaded model container, ready for use by the engine factory.
     public private(set) var container: ModelContainer?
 
     /// In-flight loading task, used to cancel if a new load is requested.
@@ -91,17 +92,13 @@ public final class MLXModelService: MLXModelProviding {
         let (progressStream, progressContinuation) = AsyncStream<Double>.makeStream()
 
         let task = Task<ModelContainer, Error> {
-            let configuration = ModelConfiguration(id: modelID)
-
-            let loaded = try await LLMModelFactory.shared.loadContainer(
-                configuration: configuration
-            ) { @Sendable progress in
+            let engine = try await MLXEngine.load(modelID) { @Sendable progress in
                 progressContinuation.yield(progress.fractionCompleted)
             }
 
             progressContinuation.finish()
             try Task.checkCancellation()
-            return loaded
+            return engine.container
         }
 
         // Monitor progress updates on the main actor.
@@ -160,9 +157,10 @@ public final class MLXModelService: MLXModelProviding {
 
     /// Scan the HuggingFace Hub cache directory for downloaded MLX models.
     ///
-    /// The cache location is derived from `defaultHubApi` (defined by mlx-swift-lm),
-    /// which stores models at `<downloadBase>/models/<org>/<model-name>/`.
-    /// By default on macOS this is `~/Library/Caches/models/`.
+    /// Models download to the Python-compatible Hub cache
+    /// (`~/.cache/huggingface/hub` by default; see
+    /// ``mlxHubCacheDirectory()``), stored as
+    /// `<hub>/models--<org>--<name>/snapshots/<revision>/`.
     public func scanDownloadedModels() {
         let models = Self.scanCache()
         downloadedModels = models
@@ -173,98 +171,23 @@ public final class MLXModelService: MLXModelProviding {
     ///
     /// This is a lightweight, static method suitable for use from contexts
     /// that don't have access to an `MLXModelService` instance (e.g.
-    /// `ProviderPlatform.listModels`). It only scans directory names and
+    /// `ProviderPlatform.knownModels`). It only scans directory names and
     /// checks for `config.json` existence — it does not calculate sizes.
     public static func downloadedModelIDs() -> [String] {
-        let modelsDir = defaultHubApi.localRepoLocation(Hub.Repo(id: ""))
-        let fm = FileManager.default
-
-        guard fm.fileExists(atPath: modelsDir.path) else { return [] }
-
-        var ids: [String] = []
-
-        guard let orgDirs = try? fm.contentsOfDirectory(
-            at: modelsDir,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
-
-        for orgDir in orgDirs {
-            guard let isDir = try? orgDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
-                  isDir else { continue }
-
-            let orgName = orgDir.lastPathComponent
-
-            guard let modelDirs = try? fm.contentsOfDirectory(
-                at: orgDir,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: [.skipsHiddenFiles]
-            ) else { continue }
-
-            for modelDir in modelDirs {
-                guard let isModelDir = try? modelDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
-                      isModelDir else { continue }
-
-                let configPath = modelDir.appendingPathComponent("config.json")
-                guard fm.fileExists(atPath: configPath.path) else { continue }
-
-                ids.append("\(orgName)/\(modelDir.lastPathComponent)")
-            }
-        }
-
-        return ids.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        mlxDownloadedModelIDsFromDisk()
     }
 
     // MARK: - Private Cache Scan
 
     /// Full cache scan that returns `DownloadedMLXModel` entries with size info.
     private static func scanCache() -> [DownloadedMLXModel] {
-        let modelsDir = defaultHubApi.localRepoLocation(Hub.Repo(id: ""))
-        let fm = FileManager.default
-
-        guard fm.fileExists(atPath: modelsDir.path) else { return [] }
-
-        var found: [DownloadedMLXModel] = []
-
-        guard let orgDirs = try? fm.contentsOfDirectory(
-            at: modelsDir,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
-
-        for orgDir in orgDirs {
-            guard let isDir = try? orgDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
-                  isDir else { continue }
-
-            let orgName = orgDir.lastPathComponent
-
-            guard let modelDirs = try? fm.contentsOfDirectory(
-                at: orgDir,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: [.skipsHiddenFiles]
-            ) else { continue }
-
-            for modelDir in modelDirs {
-                guard let isModelDir = try? modelDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
-                      isModelDir else { continue }
-
-                let modelName = modelDir.lastPathComponent
-                let modelID = "\(orgName)/\(modelName)"
-
-                let configPath = modelDir.appendingPathComponent("config.json")
-                guard fm.fileExists(atPath: configPath.path) else { continue }
-
-                let size = directorySize(at: modelDir)
-
-                found.append(DownloadedMLXModel(
-                    id: modelID,
-                    sizeOnDisk: size,
-                    url: modelDir
-                ))
-            }
+        mlxDownloadedModelRepoDirectories().map { entry in
+            DownloadedMLXModel(
+                id: entry.id,
+                sizeOnDisk: directorySize(at: entry.directory),
+                url: entry.directory
+            )
         }
-
-        return found.sorted { $0.id.localizedCaseInsensitiveCompare($1.id) == .orderedAscending }
     }
 
     /// Delete a downloaded model from the local cache.

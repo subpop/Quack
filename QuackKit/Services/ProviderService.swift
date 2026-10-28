@@ -14,13 +14,17 @@
 
 import Foundation
 import SwiftData
-import AgentRunKit
+import InferenceKit
+import os
 import QuackInterface
 
 @Observable
 @MainActor
 public final class ProviderService: ProviderServiceProtocol {
-    private var clientCache: [String: any LLMClient] = [:]
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "app.subpop.Quack",
+        category: "ProviderService"
+    )
 
     /// The MLX model service, injected at app startup.
     /// Used to load and cache on-device MLX models.
@@ -50,66 +54,111 @@ public final class ProviderService: ProviderServiceProtocol {
         profiles.first(where: \.isEnabled) ?? profiles.first
     }
 
-    /// Build an `LLMClient` for the given session.
+    /// Build an `InferenceClient` for the given session.
     ///
-    /// Acts as a bridge: pulls configuration from the `ProviderProfile`, resolves
-    /// API keys from the Keychain, and passes individual values to the platform's
-    /// `makeClient()` method.
+    /// Acts as a bridge: pulls configuration from the `ProviderProfile`,
+    /// resolves API keys from the Keychain, and delegates engine construction
+    /// to the platform's `makeEngine()` method.
     ///
     /// For MLX providers, the model must be pre-loaded via ``prepareMLXModel(for:profiles:)``
     /// before calling this method. If the model is not yet loaded, returns `nil`.
     public func makeClient(
         for session: ChatSession,
         profiles: [ProviderProfile]
-    ) -> (any LLMClient)? {
+    ) async -> InferenceClient? {
         guard let profile = resolvedProfile(for: session, profiles: profiles),
               profile.isEnabled else {
             return nil
         }
 
-        let model = session.modelIdentifier ?? profile.defaultModel
-        let providerMaxTokens = session.maxTokens ?? profile.maxTokens
-        let baseMaxTokens = providerMaxTokens > 0 ? providerMaxTokens : profile.platform.defaultMaxTokens
-        let reasoningConfig = Self.resolveReasoningConfig(
-            sessionEffort: session.reasoningEffort,
-            providerEffort: profile.reasoningEffort
-        )
-        let maxTokens = Self.adjustedMaxTokens(
-            baseMaxTokens: baseMaxTokens,
-            reasoningConfig: reasoningConfig
-        )
+        let modelID = session.modelIdentifier ?? profile.defaultModel
+        let model = Self.resolveModelConfiguration(id: modelID, for: profile)
 
-        // Resolve connection details from profile
-        let baseURL = Self.resolveBaseURL(from: profile)
         let apiKey: String?
         if profile.requiresAPIKey {
             apiKey = KeychainService.load(key: KeychainService.apiKeyKey(for: profile.id))
         } else {
-            apiKey = "no-key-required"
+            apiKey = nil
         }
-        let retryPolicy = Self.resolveRetryPolicy(from: profile)
+
+        // Vertex Gemini authenticates with an Application Default Credentials
+        // access token, fetched fresh for each send.
+        var vertexAccessToken: String?
+        if profile.platform == .vertexGemini {
+            do {
+                vertexAccessToken = try await GoogleAuthService().accessToken()
+            } catch {
+                Self.logger.error("Google ADC token fetch failed: \(error.localizedDescription)")
+                return nil
+            }
+        }
 
         // For MLX, resolve the pre-loaded container (type-erased to avoid
         // importing MLXLMCommon in this file).
         let mlxContainer: Any?
         if profile.platform == .mlx {
-            mlxContainer = mlxModelService?.cachedContainerAsAny(for: model)
+            mlxContainer = mlxModelService?.cachedContainerAsAny(for: modelID)
         } else {
             mlxContainer = nil
         }
 
-        return profile.platform.makeClient(
-            baseURL: baseURL,
-            apiKey: apiKey,
+        guard let engine = profile.platform.makeEngine(
             model: model,
-            maxTokens: maxTokens,
-            contextWindowSize: profile.contextWindowSize,
-            reasoningConfig: reasoningConfig,
-            retryPolicy: retryPolicy,
-            cachingEnabled: profile.cachingEnabled,
+            baseURL: Self.resolveBaseURL(from: profile),
+            apiKey: apiKey,
             projectID: profile.projectID,
             location: profile.location,
+            vertexAccessToken: vertexAccessToken,
             mlxContainer: mlxContainer
+        ) else {
+            return nil
+        }
+
+        return InferenceClient(engine: engine)
+    }
+
+    /// Build generation options for a session, combining session-level
+    /// settings, profile defaults, and the resolved model's capabilities.
+    public func makeGenerationOptions(
+        for session: ChatSession,
+        profile: ProviderProfile,
+        model: InferenceKit.ModelConfiguration
+    ) -> GenerationOptions {
+        let providerMaxTokens = session.maxTokens ?? profile.maxTokens
+        let baseMaxTokens = providerMaxTokens > 0 ? providerMaxTokens : profile.platform.defaultMaxTokens
+
+        // Local platforms have no reasoning support; their engines reject
+        // thinking requests.
+        let thinking: ThinkingConfiguration?
+        if profile.platform == .mlx || profile.platform == .foundationModels {
+            thinking = nil
+        } else {
+            thinking = Self.resolveThinking(
+                sessionEffort: session.reasoningEffort,
+                providerEffort: profile.reasoningEffort,
+                capability: model.thinking
+            )
+        }
+
+        var options = GenerationOptions()
+        options.temperature = session.temperature
+        options.maxOutputTokens = Self.adjustedMaxTokens(
+            baseMaxTokens: baseMaxTokens,
+            thinking: thinking
+        )
+        options.thinking = thinking
+        if profile.cachingEnabled && profile.platform.supportsCaching {
+            options.promptCaching = PromptCaching()
+        }
+        return options
+    }
+
+    /// Build a `RetryPolicy` from the profile's stored retry settings.
+    public func makeRetryPolicy(for profile: ProviderProfile) -> RetryPolicy {
+        RetryPolicy(
+            maxAttempts: profile.retryMaxAttempts,
+            baseDelay: .seconds(Int64(profile.retryBaseDelay)),
+            maxDelay: .seconds(Int64(profile.retryMaxDelay))
         )
     }
 
@@ -139,19 +188,50 @@ public final class ProviderService: ProviderServiceProtocol {
         mlxModelService?.loadState ?? .idle
     }
 
-    public func invalidateCache() {
-        clientCache.removeAll()
-    }
+    /// Kept for interface compatibility. Clients are no longer cached; each
+    /// send builds a fresh one.
+    public func invalidateCache() {}
 
     // MARK: - Private
 
-    /// Build a `RetryPolicy` from the profile's stored retry settings.
-    private static func resolveRetryPolicy(from profile: ProviderProfile) -> RetryPolicy {
-        RetryPolicy(
-            maxAttempts: profile.retryMaxAttempts,
-            baseDelay: .seconds(Int64(profile.retryBaseDelay)),
-            maxDelay: .seconds(Int64(profile.retryMaxDelay))
-        )
+    /// Resolve the InferenceKit model configuration for a model id, looking
+    /// up the bundled catalog under the platform's candidate provider ids.
+    ///
+    /// OpenAI-compatible gateways serve arbitrary model ids, so the user's
+    /// picked id always wins as the wire id. First-party platforms use the
+    /// catalog configuration as-is. Unknown ids fall back to a custom
+    /// configuration with unknown capabilities.
+    private static func resolveModelConfiguration(
+        id: String,
+        for profile: ProviderProfile
+    ) -> InferenceKit.ModelConfiguration {
+        let candidateProviderIDs: [String]
+        switch profile.platform {
+        case .anthropic:
+            candidateProviderIDs = ["anthropic"]
+        case .gemini, .vertexGemini:
+            candidateProviderIDs = ["google"]
+        case .openAICompatible:
+            var candidates: [String] = []
+            if let modelsDevProviderID = profile.modelsDevProviderID, !modelsDevProviderID.isEmpty {
+                candidates.append(modelsDevProviderID)
+            }
+            candidates.append("openai")
+            candidateProviderIDs = candidates
+        case .foundationModels, .mlx:
+            candidateProviderIDs = []
+        }
+
+        for providerID in candidateProviderIDs {
+            if var config = ModelCatalog.bundled.model(id, providerID: providerID) {
+                if profile.platform == .openAICompatible {
+                    config.providerModelID = id
+                }
+                return config
+            }
+        }
+
+        return .custom(id)
     }
 
     /// Parse and validate the profile's base URL.
@@ -163,8 +243,8 @@ public final class ProviderService: ProviderServiceProtocol {
         return url
     }
 
-    /// Maps UI effort strings to thinking budget token counts.
-    /// Each LLM client uses this budget directly via `ReasoningConfig.budgetTokens`.
+    /// Maps UI effort strings to thinking budget token counts, for models
+    /// that reason via token budgets rather than effort levels.
     private static let thinkingBudgets: [String: Int] = [
         "minimal": 1_024,
         "low": 4_096,
@@ -173,19 +253,67 @@ public final class ProviderService: ProviderServiceProtocol {
         "xhigh": 32_768
     ]
 
-    private static func resolveReasoningConfig(sessionEffort: String?, providerEffort: String?) -> ReasoningConfig? {
+    /// Maps UI reasoning-effort strings to a `ThinkingConfiguration`,
+    /// adjusted to what the model supports.
+    ///
+    /// - Effort-era models (a `supportedEfforts` list) get the effort snapped
+    ///   to the closest supported rung on the effort ladder.
+    /// - Budget-era models (a `budgetRange`, no `supportedEfforts`) get a
+    ///   token budget from the legacy table, clamped to the model's range.
+    /// - Models with unknown capabilities pass the effort through
+    ///   unvalidated.
+    /// - `"none"` and unset effort yield `nil` (the provider default).
+    private static func resolveThinking(
+        sessionEffort: String?,
+        providerEffort: String?,
+        capability: ThinkingCapability?
+    ) -> ThinkingConfiguration? {
         guard let effortString = sessionEffort ?? providerEffort,
-              effortString != "none",
-              let budget = thinkingBudgets[effortString]
+              effortString != "none"
         else { return nil }
-        return .budget(budget)
+
+        guard let capability else {
+            return ThinkingConfiguration.Effort(rawValue: effortString)
+                .map { ThinkingConfiguration.effort($0) }
+        }
+
+        // Effort-era: snap to the closest supported effort.
+        if let supported = capability.supportedEfforts, !supported.isEmpty {
+            let ladder = ThinkingConfiguration.Effort.allCases
+            guard let requested = ladder.first(where: { $0.rawValue == effortString }),
+                  let requestedIndex = ladder.firstIndex(of: requested)
+            else { return nil }
+
+            let closest = supported
+                .compactMap { effort -> (effort: ThinkingConfiguration.Effort, distance: Int)? in
+                    guard let index = ladder.firstIndex(of: effort) else { return nil }
+                    return (effort, abs(index - requestedIndex))
+                }
+                .min { $0.distance < $1.distance }?
+                .effort
+            return closest.map { ThinkingConfiguration.effort($0) }
+        }
+
+        // Budget-era: map through the legacy table, clamped to the range.
+        if let range = capability.budgetRange {
+            guard let budget = thinkingBudgets[effortString] else { return nil }
+            return .budgetedTokens(min(max(budget, range.lowerBound), range.upperBound))
+        }
+
+        // Capability present but neither era is declared; pass through.
+        return ThinkingConfiguration.Effort(rawValue: effortString)
+            .map { ThinkingConfiguration.effort($0) }
     }
 
-    private static func adjustedMaxTokens(baseMaxTokens: Int, reasoningConfig: ReasoningConfig?) -> Int {
-        guard let config = reasoningConfig,
-              let budget = config.budgetTokens else { return baseMaxTokens }
+    /// Budget-era thinking tokens count against the output limit, so the
+    /// output budget grows to make room for the requested budget plus room
+    /// for the answer.
+    private static func adjustedMaxTokens(
+        baseMaxTokens: Int,
+        thinking: ThinkingConfiguration?
+    ) -> Int {
+        guard case .budgetedTokens(let budget) = thinking else { return baseMaxTokens }
         let minOutputTokens = 8_192
-        let required = budget + minOutputTokens
-        return max(baseMaxTokens, required)
+        return max(baseMaxTokens, budget + minOutputTokens)
     }
 }

@@ -10,12 +10,14 @@
 		3B5852F72F9004380044E307 /* QuackKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3BQK00002FC00000001F0EA1 /* QuackKit.framework */; };
 		3BA00002300000000000F002 /* Markdown in Frameworks */ = {isa = PBXBuildFile; productRef = 3BA00012300000000000F012 /* Markdown */; };
 		3BA00004300000000000F004 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 3BA00014300000000000F014 /* Sparkle */; };
+		3BPKF0013000000000000BF1 /* InferenceKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0013000000000000PD1 /* InferenceKit */; };
+		3BPKF0023000000000000BF2 /* InferenceKitMLX in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0023000000000000PD2 /* InferenceKitMLX */; };
+		3BPKF0033000000000000BF3 /* InferenceKitFoundationModels in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0033000000000000PD3 /* InferenceKitFoundationModels */; };
+		3BPKF0043000000000000BF4 /* MCPKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0043000000000000PD4 /* MCPKit */; };
+		3BPKF0053000000000000BF5 /* JSONRPCKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0053000000000000PD5 /* JSONRPCKit */; };
 		3BQI00032FC10003001F0EA1 /* QuackInterface in Frameworks */ = {isa = PBXBuildFile; productRef = 3BQI00022FC10002001F0EA1 /* QuackInterface */; };
 		3BQK00012FC00001001F0EA1 /* QuackKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3BQK00002FC00000001F0EA1 /* QuackKit.framework */; };
 		3BQK00022FC00002001F0EA1 /* QuackKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 3BQK00002FC00000001F0EA1 /* QuackKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		3BQK00402FC00040001F0EA1 /* AgentRunKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BQK00302FC00030001F0EA1 /* AgentRunKit */; };
-		3BQK00412FC00041001F0EA1 /* AgentRunKitFoundationModels in Frameworks */ = {isa = PBXBuildFile; productRef = 3BQK00312FC00031001F0EA1 /* AgentRunKitFoundationModels */; };
-		3BQK00422FC00042001F0EA1 /* AgentRunKitMLX in Frameworks */ = {isa = PBXBuildFile; productRef = 3BQK00322FC00032001F0EA1 /* AgentRunKitMLX */; };
 		3BQK00432FC00043001F0EA1 /* QuackInterface in Frameworks */ = {isa = PBXBuildFile; productRef = 3BQK00332FC00033001F0EA1 /* QuackInterface */; };
 /* End PBXBuildFile section */
 
@@ -101,10 +103,12 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3BQK00402FC00040001F0EA1 /* AgentRunKit in Frameworks */,
-				3BQK00412FC00041001F0EA1 /* AgentRunKitFoundationModels in Frameworks */,
-				3BQK00422FC00042001F0EA1 /* AgentRunKitMLX in Frameworks */,
 				3BQK00432FC00043001F0EA1 /* QuackInterface in Frameworks */,
+				3BPKF0013000000000000BF1 /* InferenceKit in Frameworks */,
+				3BPKF0023000000000000BF2 /* InferenceKitMLX in Frameworks */,
+				3BPKF0033000000000000BF3 /* InferenceKitFoundationModels in Frameworks */,
+				3BPKF0043000000000000BF4 /* MCPKit in Frameworks */,
+				3BPKF0053000000000000BF5 /* JSONRPCKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -216,10 +220,12 @@
 			);
 			name = QuackKit;
 			packageProductDependencies = (
-				3BQK00302FC00030001F0EA1 /* AgentRunKit */,
-				3BQK00312FC00031001F0EA1 /* AgentRunKitFoundationModels */,
-				3BQK00322FC00032001F0EA1 /* AgentRunKitMLX */,
 				3BQK00332FC00033001F0EA1 /* QuackInterface */,
+				3BPKP0013000000000000PD1 /* InferenceKit */,
+				3BPKP0023000000000000PD2 /* InferenceKitMLX */,
+				3BPKP0033000000000000PD3 /* InferenceKitFoundationModels */,
+				3BPKP0043000000000000PD4 /* MCPKit */,
+				3BPKP0053000000000000PD5 /* JSONRPCKit */,
 			);
 			productName = QuackKit;
 			productReference = 3BQK00002FC00000001F0EA1 /* QuackKit.framework */;
@@ -256,9 +262,11 @@
 			mainGroup = 3B8480762F730847000F16F0;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				3BA00021300000000000F021 /* XCRemoteSwiftPackageReference "AgentRunKit" */,
 				3BA00022300000000000F022 /* XCRemoteSwiftPackageReference "swift-markdown" */,
 				3BA00023300000000000F023 /* XCRemoteSwiftPackageReference "Sparkle" */,
+				3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */,
+				3BPKG0023000000000000PK2 /* XCLocalSwiftPackageReference "../MCPKit" */,
+				3BPKG0033000000000000PK3 /* XCRemoteSwiftPackageReference "JSONRPCKit" */,
 				3BQI00012FC10001001F0EA1 /* XCLocalSwiftPackageReference "Packages/QuackInterface" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -695,6 +703,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../InferenceKit;
+		};
+		3BPKG0023000000000000PK2 /* XCLocalSwiftPackageReference "../MCPKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../MCPKit;
+		};
 		3BQI00012FC10001001F0EA1 /* XCLocalSwiftPackageReference "Packages/QuackInterface" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/QuackInterface;
@@ -702,14 +718,6 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		3BA00021300000000000F021 /* XCRemoteSwiftPackageReference "AgentRunKit" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Tom-Ryder/AgentRunKit";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 4.0.0;
-			};
-		};
 		3BA00022300000000000F022 /* XCRemoteSwiftPackageReference "swift-markdown" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/swiftlang/swift-markdown.git";
@@ -726,6 +734,14 @@
 				minimumVersion = 2.6.0;
 			};
 		};
+		3BPKG0033000000000000PK3 /* XCRemoteSwiftPackageReference "JSONRPCKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/subpop/JSONRPCKit.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -739,24 +755,34 @@
 			package = 3BA00023300000000000F023 /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;
 		};
+		3BPKP0013000000000000PD1 /* InferenceKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */;
+			productName = InferenceKit;
+		};
+		3BPKP0023000000000000PD2 /* InferenceKitMLX */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */;
+			productName = InferenceKitMLX;
+		};
+		3BPKP0033000000000000PD3 /* InferenceKitFoundationModels */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */;
+			productName = InferenceKitFoundationModels;
+		};
+		3BPKP0043000000000000PD4 /* MCPKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3BPKG0023000000000000PK2 /* XCLocalSwiftPackageReference "../MCPKit" */;
+			productName = MCPKit;
+		};
+		3BPKP0053000000000000PD5 /* JSONRPCKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3BPKG0033000000000000PK3 /* XCRemoteSwiftPackageReference "JSONRPCKit" */;
+			productName = JSONRPCKit;
+		};
 		3BQI00022FC10002001F0EA1 /* QuackInterface */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = QuackInterface;
-		};
-		3BQK00302FC00030001F0EA1 /* AgentRunKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BA00021300000000000F021 /* XCRemoteSwiftPackageReference "AgentRunKit" */;
-			productName = AgentRunKit;
-		};
-		3BQK00312FC00031001F0EA1 /* AgentRunKitFoundationModels */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BA00021300000000000F021 /* XCRemoteSwiftPackageReference "AgentRunKit" */;
-			productName = AgentRunKitFoundationModels;
-		};
-		3BQK00322FC00032001F0EA1 /* AgentRunKitMLX */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BA00021300000000000F021 /* XCRemoteSwiftPackageReference "AgentRunKit" */;
-			productName = AgentRunKitMLX;
 		};
 		3BQK00332FC00033001F0EA1 /* QuackInterface */ = {
 			isa = XCSwiftPackageProductDependency;

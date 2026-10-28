@@ -149,51 +149,106 @@ public extension EnvironmentValues {
 
 // MARK: - Downloaded Model Discovery (MLX-Free)
 
-/// Scans the HuggingFace Hub cache directory for downloaded model IDs
-/// using only Foundation APIs, without importing any MLX framework.
+/// Resolves the HuggingFace Hub cache directory, matching swift-huggingface's
+/// default `HubCache` resolution: the `HF_HUB_CACHE` environment variable,
+/// then `HF_HOME` + `/hub`, then `~/.cache/huggingface/hub` (non-sandboxed
+/// macOS) or `~/Library/Caches/huggingface/hub` (sandboxed). Uses only
+/// Foundation APIs so QuackInterface stays free of MLX framework imports.
+public func mlxHubCacheDirectory() -> URL? {
+    let environment = ProcessInfo.processInfo.environment
+    let fileManager = FileManager.default
+
+    if let hubCache = environment["HF_HUB_CACHE"] {
+        let expanded = (hubCache as NSString).expandingTildeInPath
+        return URL(fileURLWithPath: expanded, isDirectory: true)
+    }
+    if let hfHome = environment["HF_HOME"] {
+        let expanded = (hfHome as NSString).expandingTildeInPath
+        return URL(fileURLWithPath: expanded, isDirectory: true)
+            .appendingPathComponent("hub")
+    }
+    if environment["APP_SANDBOX_CONTAINER_ID"] != nil {
+        guard let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        return caches.appendingPathComponent("huggingface", isDirectory: true)
+            .appendingPathComponent("hub", isDirectory: true)
+    }
+    return fileManager.homeDirectoryForCurrentUser
+        .appendingPathComponent(".cache", isDirectory: true)
+        .appendingPathComponent("huggingface", isDirectory: true)
+        .appendingPathComponent("hub", isDirectory: true)
+}
+
+/// Scans the HuggingFace Hub cache directory for downloaded model
+/// repositories using only Foundation APIs, without importing any MLX
+/// framework.
 ///
-/// The Hub library stores models at `<Caches>/models/<org>/<model>/`.
-/// This function replicates that directory walk.
-public func mlxDownloadedModelIDsFromDisk() -> [String] {
-    guard let cachesDir = FileManager.default.urls(
-        for: .cachesDirectory, in: .userDomainMask
-    ).first else { return [] }
+/// The Hub library stores models at
+/// `<hub>/models--<org>--<name>/snapshots/<revision>/`. Each entry pairs the
+/// model id (`<org>/<name>`) with its repo directory (the parent of
+/// `snapshots`, which also holds `blobs`).
+public func mlxDownloadedModelRepoDirectories() -> [(id: String, directory: URL)] {
+    guard let hubDirectory = mlxHubCacheDirectory() else { return [] }
+    let fileManager = FileManager.default
 
-    let modelsDir = cachesDir.appendingPathComponent("models")
-    let fm = FileManager.default
+    guard fileManager.fileExists(atPath: hubDirectory.path) else { return [] }
 
-    guard fm.fileExists(atPath: modelsDir.path) else { return [] }
-
-    var ids: [String] = []
-
-    guard let orgDirs = try? fm.contentsOfDirectory(
-        at: modelsDir,
+    guard let repoDirectories = try? fileManager.contentsOfDirectory(
+        at: hubDirectory,
         includingPropertiesForKeys: [.isDirectoryKey],
         options: [.skipsHiddenFiles]
     ) else { return [] }
 
-    for orgDir in orgDirs {
-        guard let isDir = try? orgDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
-              isDir else { continue }
+    var entries: [(id: String, directory: URL)] = []
 
-        let orgName = orgDir.lastPathComponent
+    for repoDirectory in repoDirectories {
+        let repoName = repoDirectory.lastPathComponent
+        guard repoName.hasPrefix("models--") else { continue }
 
-        guard let modelDirs = try? fm.contentsOfDirectory(
-            at: orgDir,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) else { continue }
+        // `models--<org>--<name>` → `<org>/<name>`; a double dash cannot
+        // appear inside an organization or repository name.
+        let stripped = String(repoName.dropFirst("models--".count))
+        guard let separator = stripped.range(of: "--") else { continue }
+        let id = "\(stripped[..<separator.lowerBound])/\(stripped[separator.upperBound...])"
 
-        for modelDir in modelDirs {
-            guard let isModelDir = try? modelDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
-                  isModelDir else { continue }
-
-            let configPath = modelDir.appendingPathComponent("config.json")
-            guard fm.fileExists(atPath: configPath.path) else { continue }
-
-            ids.append("\(orgName)/\(modelDir.lastPathComponent)")
+        if mlxSnapshotDirectory(containingModelAt: repoDirectory) != nil {
+            entries.append((id, repoDirectory))
         }
     }
 
-    return ids.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    return entries.sorted { $0.id.localizedCaseInsensitiveCompare($1.id) == .orderedAscending }
+}
+
+/// The HuggingFace model IDs of all models downloaded to the Hub cache.
+public func mlxDownloadedModelIDsFromDisk() -> [String] {
+    mlxDownloadedModelRepoDirectories().map(\.id)
+}
+
+/// Returns the most recently modified snapshot directory under a Hub repo
+/// directory that contains a model `config.json`, or `nil` when the repo
+/// holds no downloaded model.
+func mlxSnapshotDirectory(containingModelAt repoDirectory: URL) -> URL? {
+    let fileManager = FileManager.default
+    let snapshotsDirectory = repoDirectory.appendingPathComponent("snapshots", isDirectory: true)
+
+    guard let snapshotDirectories = try? fileManager.contentsOfDirectory(
+        at: snapshotsDirectory,
+        includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
+        options: [.skipsHiddenFiles]
+    ) else { return nil }
+
+    return snapshotDirectories
+        .filter { snapshot in
+            let config = snapshot.appendingPathComponent("config.json")
+            return fileManager.fileExists(atPath: config.path)
+        }
+        .sorted { lhs, rhs in
+            let lhsDate = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? .distantPast
+            let rhsDate = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? .distantPast
+            return lhsDate > rhsDate
+        }
+        .first
 }

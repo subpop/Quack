@@ -15,7 +15,6 @@
 import SwiftUI
 import SwiftData
 import QuackKit
-import MLXLMCommon
 import os
 
 @main
@@ -56,63 +55,10 @@ struct QuackApp: App {
         BuiltInTool.webSearchAPIKey = tavilyKey
         _builtInToolService = State(initialValue: BuiltInToolService())
 
-        // Register the provider client factory so ProviderPlatform can
-        // construct LLM clients without importing provider-specific modules.
-        ProviderPlatform.clientFactory = { platform, baseURL, apiKey, model, maxTokens, contextWindowSize, reasoningConfig, retryPolicy, cachingEnabled, projectID, location, mlxContainer in
-            switch platform {
-            case .openAICompatible:
-                return OpenAIClientFactory.makeClient(
-                    baseURL: baseURL, apiKey: apiKey, model: model,
-                    maxTokens: maxTokens, contextWindowSize: contextWindowSize,
-                    reasoningConfig: reasoningConfig, retryPolicy: retryPolicy,
-                    cachingEnabled: cachingEnabled)
-            case .anthropic:
-                return AnthropicClientFactory.makeClient(
-                    baseURL: baseURL, apiKey: apiKey, model: model,
-                    maxTokens: maxTokens, contextWindowSize: contextWindowSize,
-                    reasoningConfig: reasoningConfig, retryPolicy: retryPolicy,
-                    cachingEnabled: cachingEnabled)
-            case .foundationModels:
-                return FoundationModelsClientFactory.makeClient()
-            case .gemini:
-                return GeminiClientFactory.makeClient(
-                    apiKey: apiKey, model: model, maxTokens: maxTokens,
-                    contextWindowSize: contextWindowSize,
-                    reasoningConfig: reasoningConfig, retryPolicy: retryPolicy)
-            case .vertexGemini:
-                return VertexGoogleClientFactory.makeClient(
-                    model: model, maxTokens: maxTokens,
-                    contextWindowSize: contextWindowSize,
-                    reasoningConfig: reasoningConfig, retryPolicy: retryPolicy,
-                    projectID: projectID, location: location)
-            case .vertexAnthropic:
-                return VertexAnthropicClientFactory.makeClient(
-                    model: model, maxTokens: maxTokens,
-                    contextWindowSize: contextWindowSize,
-                    reasoningConfig: reasoningConfig, retryPolicy: retryPolicy,
-                    cachingEnabled: cachingEnabled,
-                    projectID: projectID, location: location)
-            case .mlx:
-                return MLXClientFactory.makeClient(
-                    container: mlxContainer as? MLXLMCommon.ModelContainer, model: model,
-                    maxTokens: maxTokens, contextWindowSize: contextWindowSize)
-            }
-        }
-
-        // Register the model list factory so ProviderPlatform can list
-        // available models from provider APIs.
-        ProviderPlatform.modelListFactory = { platform, baseURL, apiKey, projectID, location in
-            switch platform {
-            case .openAICompatible:
-                return try await OpenAIClientFactory.listModels(baseURL: baseURL, apiKey: apiKey)
-            case .gemini:
-                return try await GeminiClientFactory.listModels(apiKey: apiKey)
-            case .vertexGemini:
-                return try await VertexGoogleClientFactory.listModels(projectID: projectID, location: location)
-            default:
-                return []
-            }
-        }
+        // Register the local-engine factories so ProviderPlatform can
+        // construct MLX and Foundation Models engines without importing
+        // those frameworks.
+        EngineFactories.register()
     }
 
     var sharedModelContainer: SwiftData.ModelContainer = {

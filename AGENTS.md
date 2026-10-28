@@ -71,7 +71,11 @@ organized into three layers:
 - **QuackKit/** -- Framework target (LLM service provider integration, services,
   view models, tools)
 - **Packages/QuackInterface/** -- Local SPM package (shared protocols and
-  model types, zero dependencies)
+  model types; depends on InferenceKit for inference types)
+
+Two sibling checkouts provide the underlying SDKs, referenced by local path:
+**InferenceKit** (LLM inference engines, `../InferenceKit`) and **MCPKit**
+(MCP client transport, `../MCPKit`).
 
 Views program against `QuackInterface` protocols, not concrete SDK types.
 Only `QuackApp.swift` imports `QuackKit` directly.
@@ -110,8 +114,8 @@ Only `QuackApp.swift` imports `QuackKit` directly.
 
 ## Architecture Rules
 
-- Never import `AgentRunKit` or `QuackKit` from view code. Views depend
-  only on `QuackInterface` protocols.
+- Never import `InferenceKit`, `MCPKit`, or `QuackKit` from view code. Views
+  depend only on `QuackInterface` protocols.
 - New SDK wrappers go in `QuackKit/`. New protocols and shared models go
   in `Packages/QuackInterface/`.
 - Previews must work without loading the Metal framework. Use mock

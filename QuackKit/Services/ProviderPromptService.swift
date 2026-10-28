@@ -27,13 +27,13 @@ public enum ProviderPromptService {
     /// Returns the provider-specific default prompt for the given profile.
     ///
     /// Selection logic:
-    /// - `.anthropic`, `.vertexAnthropic` → ``anthropicPrompt``
+    /// - `.anthropic` → ``anthropicPrompt``
     /// - `.gemini`, `.vertexGemini` → ``geminiPrompt``
     /// - `.openAICompatible` where `modelsDevProviderID == "openai"` → ``openAIPrompt``
     /// - Everything else (Ollama, Groq, Together, MLX, Foundation Models, …) → ``defaultPrompt``
     public static func prompt(for profile: ProviderProfile) -> String {
         switch profile.platform {
-        case .anthropic, .vertexAnthropic:
+        case .anthropic:
             return anthropicPrompt
         case .gemini, .vertexGemini:
             return geminiPrompt

@@ -1,3 +1,17 @@
+// Copyright 2026 Link Dupont
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 import Testing
 import Foundation
 @testable import QuackKit
@@ -9,7 +23,6 @@ struct ProviderPlatformTests {
         #expect(ProviderPlatform.foundationModels.rawValue == "foundation_models")
         #expect(ProviderPlatform.gemini.rawValue == "gemini")
         #expect(ProviderPlatform.vertexGemini.rawValue == "vertex_gemini")
-        #expect(ProviderPlatform.vertexAnthropic.rawValue == "vertex_anthropic")
         #expect(ProviderPlatform.mlx.rawValue == "mlx")
     }
 
@@ -25,7 +38,6 @@ struct ProviderPlatformTests {
         #expect(ProviderPlatform.foundationModels.displayName == "Apple Intelligence")
         #expect(ProviderPlatform.gemini.displayName == "Gemini")
         #expect(ProviderPlatform.vertexGemini.displayName == "Vertex AI (Gemini)")
-        #expect(ProviderPlatform.vertexAnthropic.displayName == "Vertex AI (Claude)")
         #expect(ProviderPlatform.mlx.displayName == "MLX (On-Device)")
     }
 
@@ -35,7 +47,6 @@ struct ProviderPlatformTests {
         #expect(ProviderPlatform.gemini.requiresAPIKey == true)
         #expect(ProviderPlatform.foundationModels.requiresAPIKey == false)
         #expect(ProviderPlatform.vertexGemini.requiresAPIKey == false)
-        #expect(ProviderPlatform.vertexAnthropic.requiresAPIKey == false)
         #expect(ProviderPlatform.mlx.requiresAPIKey == false)
     }
 
@@ -45,7 +56,6 @@ struct ProviderPlatformTests {
         #expect(ProviderPlatform.foundationModels.requiresBaseURL == false)
         #expect(ProviderPlatform.gemini.requiresBaseURL == false)
         #expect(ProviderPlatform.vertexGemini.requiresBaseURL == false)
-        #expect(ProviderPlatform.vertexAnthropic.requiresBaseURL == false)
         #expect(ProviderPlatform.mlx.requiresBaseURL == false)
     }
 
@@ -58,7 +68,7 @@ struct ProviderPlatformTests {
 
     @Test func supportsCaching() {
         #expect(ProviderPlatform.anthropic.supportsCaching == true)
-        #expect(ProviderPlatform.vertexAnthropic.supportsCaching == true)
+        #expect(ProviderPlatform.vertexGemini.supportsCaching == false)
         #expect(ProviderPlatform.openAICompatible.supportsCaching == false)
         #expect(ProviderPlatform.gemini.supportsCaching == false)
         #expect(ProviderPlatform.foundationModels.supportsCaching == false)
@@ -67,7 +77,6 @@ struct ProviderPlatformTests {
 
     @Test func defaultMaxTokens() {
         #expect(ProviderPlatform.anthropic.defaultMaxTokens == 40_000)
-        #expect(ProviderPlatform.vertexAnthropic.defaultMaxTokens == 40_000)
         #expect(ProviderPlatform.gemini.defaultMaxTokens == 40_000)
         #expect(ProviderPlatform.vertexGemini.defaultMaxTokens == 40_000)
         #expect(ProviderPlatform.openAICompatible.defaultMaxTokens == 16_384)
@@ -75,27 +84,16 @@ struct ProviderPlatformTests {
         #expect(ProviderPlatform.mlx.defaultMaxTokens == 4_096)
     }
 
-    @Test func modelsDevProviderIDs() {
-        #expect(ProviderPlatform.openAICompatible.modelsDevProviderIDs.isEmpty)
-        #expect(ProviderPlatform.anthropic.modelsDevProviderIDs == ["anthropic"])
-        #expect(ProviderPlatform.gemini.modelsDevProviderIDs == ["google"])
-        #expect(ProviderPlatform.vertexGemini.modelsDevProviderIDs == ["google-vertex", "google"])
-        #expect(ProviderPlatform.vertexAnthropic.modelsDevProviderIDs == ["google-vertex-anthropic", "anthropic"])
-        #expect(ProviderPlatform.foundationModels.modelsDevProviderIDs.isEmpty)
-        #expect(ProviderPlatform.mlx.modelsDevProviderIDs.isEmpty)
-    }
-
     @Test func knownModelsNotEmpty() {
         #expect(!ProviderPlatform.openAICompatible.knownModels.isEmpty)
         #expect(!ProviderPlatform.anthropic.knownModels.isEmpty)
         #expect(!ProviderPlatform.gemini.knownModels.isEmpty)
         #expect(!ProviderPlatform.vertexGemini.knownModels.isEmpty)
-        #expect(!ProviderPlatform.vertexAnthropic.knownModels.isEmpty)
         #expect(ProviderPlatform.foundationModels.knownModels.isEmpty)
     }
 
     @Test func allCasesCount() {
-        #expect(ProviderPlatform.allCases.count == 7)
+        #expect(ProviderPlatform.allCases.count == 6)
     }
 
     @Test func codableRoundTrip() throws {
@@ -106,27 +104,74 @@ struct ProviderPlatformTests {
         }
     }
 
-    @Test func makeClientReturnsNilWithoutFactory() {
-        let result = ProviderPlatform.openAICompatible.makeClient(
-            baseURL: URL(string: "https://api.openai.com/v1"),
-            apiKey: "test-key",
-            model: "gpt-4o",
-            maxTokens: 4096,
-            contextWindowSize: nil,
-            reasoningConfig: nil,
-            retryPolicy: RetryPolicy(maxAttempts: 3, baseDelay: .seconds(1), maxDelay: .seconds(30)),
-            cachingEnabled: false,
-            projectID: nil,
-            location: nil
-        )
-        #expect(result == nil)
-    }
-
     @Test func isCustomIcon() {
         #expect(ProviderPlatform.openAICompatible.isCustomIcon == true)
         #expect(ProviderPlatform.gemini.isCustomIcon == true)
         #expect(ProviderPlatform.anthropic.isCustomIcon == true)
         #expect(ProviderPlatform.foundationModels.isCustomIcon == false)
         #expect(ProviderPlatform.mlx.isCustomIcon == false)
+    }
+
+    // MARK: - Provider Configuration
+
+    @Test func providerConfigurationRequiresConnectionDetails() {
+        #expect(ProviderPlatform.openAICompatible.providerConfiguration(
+            baseURL: nil, apiKey: "key", projectID: nil, location: nil, vertexAccessToken: nil) == nil)
+        #expect(ProviderPlatform.anthropic.providerConfiguration(
+            baseURL: nil, apiKey: nil, projectID: nil, location: nil, vertexAccessToken: nil) == nil)
+        #expect(ProviderPlatform.gemini.providerConfiguration(
+            baseURL: nil, apiKey: nil, projectID: nil, location: nil, vertexAccessToken: nil) == nil)
+        #expect(ProviderPlatform.vertexGemini.providerConfiguration(
+            baseURL: nil, apiKey: nil, projectID: nil, location: nil, vertexAccessToken: nil) == nil)
+        #expect(ProviderPlatform.foundationModels.providerConfiguration(
+            baseURL: nil, apiKey: nil, projectID: nil, location: nil, vertexAccessToken: nil) == nil)
+        #expect(ProviderPlatform.mlx.providerConfiguration(
+            baseURL: nil, apiKey: nil, projectID: nil, location: nil, vertexAccessToken: nil) == nil)
+    }
+
+    @Test func providerConfigurationBuiltWhenConfigured() {
+        let baseURL = URL(string: "https://api.openai.com/v1")
+        #expect(ProviderPlatform.openAICompatible.providerConfiguration(
+            baseURL: baseURL, apiKey: "key", projectID: nil, location: nil, vertexAccessToken: nil) != nil)
+        // Ollama-style: no API key required
+        #expect(ProviderPlatform.openAICompatible.providerConfiguration(
+            baseURL: baseURL, apiKey: nil, projectID: nil, location: nil, vertexAccessToken: nil) != nil)
+        #expect(ProviderPlatform.anthropic.providerConfiguration(
+            baseURL: nil, apiKey: "key", projectID: nil, location: nil, vertexAccessToken: nil) != nil)
+        #expect(ProviderPlatform.gemini.providerConfiguration(
+            baseURL: nil, apiKey: "key", projectID: nil, location: nil, vertexAccessToken: nil) != nil)
+    }
+
+    @Test func vertexGeminiRequiresProjectLocationAndToken() {
+        #expect(ProviderPlatform.vertexGemini.providerConfiguration(
+            baseURL: nil, apiKey: nil, projectID: "proj", location: nil, vertexAccessToken: "token") == nil)
+        #expect(ProviderPlatform.vertexGemini.providerConfiguration(
+            baseURL: nil, apiKey: nil, projectID: nil, location: "us-central1", vertexAccessToken: "token") == nil)
+        #expect(ProviderPlatform.vertexGemini.providerConfiguration(
+            baseURL: nil, apiKey: nil, projectID: "proj", location: "us-central1", vertexAccessToken: "token") != nil)
+    }
+
+    // MARK: - Engine Construction
+
+    @Test func makeEngineBuildsRemoteEngineWhenConfigured() {
+        let engine = ProviderPlatform.openAICompatible.makeEngine(
+            model: .custom("gpt-4o"),
+            baseURL: URL(string: "https://api.openai.com/v1"),
+            apiKey: "key",
+            projectID: nil,
+            location: nil,
+            vertexAccessToken: nil
+        )
+        #expect(engine != nil)
+    }
+
+    @Test func makeEngineReturnsNilWithoutFactoryOrContainer() {
+        #expect(ProviderPlatform.foundationModels.makeEngine(
+            model: .custom("foundation-model"),
+            baseURL: nil, apiKey: nil, projectID: nil, location: nil, vertexAccessToken: nil) == nil)
+        #expect(ProviderPlatform.mlx.makeEngine(
+            model: .custom("mlx-community/test"),
+            baseURL: nil, apiKey: nil, projectID: nil, location: nil, vertexAccessToken: nil,
+            mlxContainer: nil) == nil)
     }
 }

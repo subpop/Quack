@@ -15,7 +15,6 @@
 import Foundation
 import Observation
 import QuackInterface
-import AgentRunKit
 
 /// A minimal no-op ``MCPServiceProtocol`` implementation for SwiftUI previews.
 @Observable

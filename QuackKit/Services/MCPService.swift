@@ -13,25 +13,55 @@
 // limitations under the License.
 
 import Foundation
-import SwiftData
-import AgentRunKit
+import InferenceKit
+import JSONRPCKit
+import MCPKit
 import QuackInterface
 
-/// Bridges an MCP tool (typed `AnyTool<EmptyContext>`) so it can be used in
-/// a `QuackToolContext` tool chain. MCP tools never read the context — they
-/// always call out to an external server process — so the bridge simply
-/// discards the `QuackToolContext` and passes `EmptyContext()` internally.
+/// Bridges an MCPKit tool so it can be used in a `QuackToolContext` tool
+/// chain. MCP tools never read the context — they always call out to an
+/// external server process — so the bridge discards the `QuackToolContext`
+/// and talks to the server through its `Client`.
 struct MCPToolBridge: AnyTool, Sendable {
     typealias Context = QuackToolContext
 
-    let wrapped: any AnyTool<EmptyContext>
+    let client: Client
+    let tool: Tool
+    let callTimeout: TimeInterval
 
-    var name: String { wrapped.name }
-    var description: String { wrapped.description }
-    var parametersSchema: JSONSchema { wrapped.parametersSchema }
+    var name: String { tool.name }
+    var description: String { tool.description ?? "" }
+
+    var parametersSchema: JSONSchema {
+        .raw(Self.schemaValue(tool.inputSchema))
+    }
 
     func execute(arguments: Data, context: QuackToolContext) async throws -> ToolResult {
-        try await wrapped.execute(arguments: arguments, context: EmptyContext())
+        let argumentsObject: [String: JSONRPCKit.JSONValue]
+        if let text = String(data: arguments, encoding: .utf8),
+           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            argumentsObject = try JSONDecoder().decode(
+                [String: JSONRPCKit.JSONValue].self, from: arguments
+            )
+        } else {
+            argumentsObject = [:]
+        }
+
+        let result = try await client.callTool(
+            name: tool.name,
+            arguments: argumentsObject,
+            timeout: callTimeout
+        )
+        return ToolResult(content: result.combinedText, isError: result.isError)
+    }
+
+    /// Converts a JSONRPCKit JSON value to an InferenceKit JSON value via a
+    /// Codable round-trip, for the `.raw` schema case.
+    private static func schemaValue(_ value: JSONRPCKit.JSONValue) -> InferenceKit.JSONValue {
+        guard let data = try? JSONEncoder().encode(value),
+              let parsed = try? InferenceKit.JSONValue(parsing: data)
+        else { return .object([:]) }
+        return parsed
     }
 }
 
@@ -104,31 +134,41 @@ public final class MCPService: MCPServiceProtocol {
         serverStates[config.id] = .connecting
 
         let serverID = config.id
-        let mcpConfig = MCPServerConfiguration(
-            name: config.name,
-            command: config.command.trimmingCharacters(in: .whitespacesAndNewlines),
-            arguments: config.arguments,
-            environment: config.environmentVariables.isEmpty ? nil : config.environmentVariables,
-            workingDirectory: config.workingDirectory,
-            initializationTimeout: .seconds(Int64(config.initializationTimeout)),
-            toolCallTimeout: .seconds(Int64(config.toolCallTimeout))
-        )
-
-        let session = MCPSession(configurations: [mcpConfig])
+        let command = config.command.trimmingCharacters(in: .whitespacesAndNewlines)
+        let arguments = config.arguments
+        let environment = config.environmentVariables.isEmpty ? nil : config.environmentVariables
+        let workingDirectory = config.workingDirectory
+        let initializationTimeout = config.initializationTimeout
+        let toolCallTimeout = config.toolCallTimeout
 
         serverTasks[serverID] = Task { [weak self] in
             do {
-                try await session.withTools { (tools: [any AnyTool<EmptyContext>]) in
-                    let bridged = tools.map { MCPToolBridge(wrapped: $0) as any AnyTool<QuackToolContext> }
+                let client = try Client(
+                    command: command,
+                    args: arguments,
+                    environment: environment,
+                    currentDirectory: workingDirectory
+                )
+                do {
+                    try await client.connect(timeout: initializationTimeout)
+                    let tools = try await client.listTools(timeout: initializationTimeout)
+
+                    let bridged = tools.map { tool in
+                        MCPToolBridge(client: client, tool: tool, callTimeout: toolCallTimeout)
+                            as any AnyTool<QuackToolContext>
+                    }
                     await MainActor.run {
                         self?.toolsByServer[serverID] = bridged
                         self?.serverStates[serverID] = .connected
                     }
 
-                    // Keep the session alive until cancelled
+                    // Keep the connection alive until cancelled
                     while !Task.isCancelled {
                         try await Task.sleep(for: .seconds(1))
                     }
+                } catch {
+                    await client.close()
+                    throw error
                 }
             } catch is CancellationError {
                 // Normal shutdown, don't report as error

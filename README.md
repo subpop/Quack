@@ -56,7 +56,6 @@ xcodebuild test -project Quack.xcodeproj -scheme QuackKitTests
 | Anthropic (Claude) | Anthropic | API key |
 | Google Gemini | Gemini | API key |
 | Vertex AI (Gemini) | Vertex AI | Google Cloud ADC |
-| Vertex AI (Claude) | Vertex AI | Google Cloud ADC |
 | Apple Intelligence | Foundation Models | On-device (no key required) |
 | MLX | MLX | On-device (no key required) |
 | Ollama | OpenAI Compatible | Local server (no key required) |

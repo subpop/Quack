@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import Foundation
-import AgentRunKit
 import QuackInterface
 
 /// Built-in tool that returns structured working tree status from a Git repository.

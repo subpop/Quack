@@ -334,7 +334,7 @@ struct ProviderDetailSheet: View {
     // MARK: - Helpers
 
     private var isVertexProvider: Bool {
-        profile.platform == .vertexGemini || profile.platform == .vertexAnthropic
+        profile.platform == .vertexGemini
     }
 
     @ViewBuilder

@@ -1,3 +1,17 @@
+## Unreleased
+
+- 🔁 Replaced AgentRunKit with InferenceKit (LLM inference) and MCPKit (MCP
+  transport) as local sibling packages
+- 💥 Removed the Vertex AI (Claude) platform; stored profiles are deleted on
+  first launch. Use first-party Anthropic or Vertex AI (Gemini) instead
+- 🧠 Reasoning effort now maps to each model's supported thinking
+  configuration (effort levels or token budgets)
+- ⏳ Provider retries now happen per round, before any response text is
+  emitted, so retried requests never duplicate output
+- 📂 MLX models download to the HuggingFace Hub cache layout
+  (`~/.cache/huggingface/hub`); models downloaded by earlier versions need
+  re-downloading
+
 ## 0.2.3 (8) (2026-06-11)
 
 - 🧠 Context window management with automatic compaction for long-running sessions

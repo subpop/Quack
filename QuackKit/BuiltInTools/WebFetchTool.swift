@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import Foundation
-import AgentRunKit
 import QuackInterface
 
 /// Built-in tool that fetches the content of a URL and returns the response body.

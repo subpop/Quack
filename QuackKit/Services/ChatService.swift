@@ -16,7 +16,7 @@ import Foundation
 import os
 import SwiftData
 import Observation
-import AgentRunKit
+import InferenceKit
 import QuackInterface
 
 @Observable
@@ -56,14 +56,14 @@ public final class ChatService: ChatServiceProtocol {
 
     /// The complete message history returned by the `.finished` event.
     /// Used during finalization to persist intermediate assistant/tool messages.
-    private var finishedHistory: [ChatMessage]?
+    private var finishedHistory: [Message]?
 
     /// The tool call ID currently awaiting user approval, if any.
     /// Used by the UI to scroll to and highlight the pending approval.
     public var pendingApprovalToolCallID: String?
 
     /// Per-tool-call approval continuations, keyed by tool call ID.
-    /// Each entry suspends the AgentRunKit approval handler until the
+    /// Each entry suspends the agent loop's approval handler until the
     /// user approves or denies the tool call.
     private var approvalContinuations: [String: CheckedContinuation<ToolApprovalDecision, Never>] = [:]
 
@@ -250,8 +250,9 @@ public final class ChatService: ChatServiceProtocol {
                 return
             }
 
-            // Build the client (synchronous — MLX container is now cached)
-            guard let client = providerService.makeClient(
+            // Build the client (async — resolves credentials and, for Vertex,
+            // fetches an access token; the MLX container is now cached)
+            guard let client = await providerService.makeClient(
                 for: session,
                 profiles: profiles
             ) else {
@@ -264,8 +265,10 @@ public final class ChatService: ChatServiceProtocol {
                 return
             }
 
-            // Convert history to AgentRunKit messages
-            var history = MessageConverter.toChatMessages(session.sortedMessages)
+            // Convert history to InferenceKit messages. The history includes
+            // the user message persisted above; system records ride along as
+            // system prompt parts.
+            let (recordSystemParts, history) = MessageConverter.toMessages(session.sortedMessages)
 
             // Resolve the provider profile for prompt selection
             let profile = providerService.resolvedProfile(
@@ -273,80 +276,57 @@ public final class ChatService: ChatServiceProtocol {
             )
 
             // Apply context window management: compaction then windowing
+            var systemParts = recordSystemParts
+            var messages = history
             if let self {
-                history = await self.compactHistoryIfNeeded(
-                    history, session: session, profile: profile,
+                let compacted = await self.compactHistoryIfNeeded(
+                    messages, systemParts: systemParts, session: session, profile: profile,
                     modelContext: modelContext
                 )
-                history = self.applyMaxMessagesWindow(history, session: session)
+                systemParts = compacted.systemParts
+                messages = self.applyMaxMessagesWindow(compacted.messages, session: session)
             }
 
-            // Assemble the full system prompt (provider + user + skills + instructions + env)
-            let systemPrompt: String? = profile.flatMap { p in
-                self?.assembleSystemPrompt(session: session, profile: p)
+            // Assemble the full system prompt (provider + user + skills + instructions + env),
+            // followed by the history's system parts (e.g. compaction summaries).
+            let systemPrompt: [String] = if let profile, let self {
+                [self.assembleSystemPrompt(session: session, profile: profile)] + systemParts
+            } else {
+                systemParts
             }
 
-            let temperature = session.temperature
-
-            // Build request context for temperature override
-            var extraFields: [String: JSONValue] = [:]
-            if let temperature {
-                extraFields["temperature"] = .double(temperature)
-            }
-            let requestContext = extraFields.isEmpty ? nil : RequestContext(extraFields: extraFields)
-
-            // Resolve max tool rounds (default 10 matches AgentRunKit)
+            // Resolve max tool rounds (default 10 matches the agent loop)
             let maxToolRounds = session.maxToolRounds ?? 10
 
-            // Create Chat instance with approval policy and stream
+            // Build generation options and retry policy from the session and profile
+            let options: GenerationOptions
+            let retryPolicy: RetryPolicy
+            if let profile {
+                options = providerService.makeGenerationOptions(
+                    for: session, profile: profile, model: client.model
+                )
+                retryPolicy = providerService.makeRetryPolicy(for: profile)
+            } else {
+                options = GenerationOptions()
+                retryPolicy = RetryPolicy()
+            }
+
+            // Create the agent loop with approval policy and stream
             let toolContext = QuackToolContext(workingDirectory: session.workingDirectory)
-            let chat = Chat<QuackToolContext>(
+            let approvalHandler = self?.makeApprovalHandler()
+            let loop = AgentLoop<QuackToolContext>(
                 client: client,
                 tools: tools,
                 systemPrompt: systemPrompt,
+                options: options,
                 maxToolRounds: maxToolRounds,
-                approvalPolicy: approvalPolicy
+                approvalPolicy: approvalPolicy,
+                approvalHandler: approvalHandler,
+                retryPolicy: retryPolicy
             )
 
-            // Build approval handler that suspends until the user responds.
-            // The continuation must be stored before updating UI state to
-            // avoid a race where the user taps Allow before the continuation
-            // is available.
-            let approvalHandler: ToolApprovalHandler = { [weak self] request in
-                return await withCheckedContinuation { continuation in
-                    Task { @MainActor in
-                        self?.approvalContinuations[request.toolCallId] = continuation
-                        self?.handleApprovalRequest(request)
-                    }
-                }
-            }
-
             do {
-                // Build content parts when attachments are present so the
-                // LLM receives the images/PDFs alongside the text.
-                let contentParts: [ContentPart]? = if !attachments.isEmpty {
-                    MessageConverter.contentParts(text: text, attachments: attachments)
-                } else {
-                    nil
-                }
-
-                let stream: AsyncThrowingStream<StreamEvent, Error> = if let contentParts {
-                    chat.stream(
-                        contentParts,
-                        history: Array(history.dropLast()),
-                        context: toolContext,
-                        requestContext: requestContext,
-                        approvalHandler: approvalHandler
-                    )
-                } else {
-                    chat.stream(
-                        history.last?.isUser == true ? text : text,
-                        history: Array(history.dropLast()),
-                        context: toolContext,
-                        requestContext: requestContext,
-                        approvalHandler: approvalHandler
-                    )
-                }
+                let stream = loop.stream(messages: messages, context: toolContext)
 
                 for try await event in stream {
                     guard !Task.isCancelled else { break }
@@ -385,9 +365,24 @@ public final class ChatService: ChatServiceProtocol {
         errorSessionID = nil
     }
 
-    /// Called internally when a `.toolApprovalRequested` event is received
-    /// from the stream to set up the UI state. The actual suspension happens
-    /// in the approval handler closure passed to `chat.stream()`.
+    /// Builds the approval handler that suspends until the user responds.
+    /// The continuation must be stored before updating UI state to
+    /// avoid a race where the user taps Allow before the continuation
+    /// is available.
+    private func makeApprovalHandler() -> ToolApprovalHandler {
+        { [weak self] request in
+            await withCheckedContinuation { continuation in
+                Task { @MainActor in
+                    self?.approvalContinuations[request.toolCallId] = continuation
+                    self?.handleApprovalRequest(request)
+                }
+            }
+        }
+    }
+
+    /// Called internally from the approval handler when a tool call requires
+    /// user approval, to set up the UI state. The actual suspension happens
+    /// in the handler returned by ``makeApprovalHandler()``.
     private func handleApprovalRequest(_ request: ToolApprovalRequest) {
         // Update the tool call state to pendingApproval
         if let index = activeToolCalls.firstIndex(where: { $0.id == request.toolCallId }) {
@@ -446,14 +441,15 @@ public final class ChatService: ChatServiceProtocol {
     ) async {
         guard let providerService = providerService as? ProviderService else { return }
 
-        let history = MessageConverter.toChatMessages(session.sortedMessages)
-        guard history.count > 2 else { return }
+        let (systemParts, messages) = MessageConverter.toMessages(session.sortedMessages)
+        guard messages.count > 2 else { return }
 
         let profile = providerService.resolvedProfile(for: session, profiles: profiles)
         let contextWindowSize = profile?.contextWindowSize ?? 128_000
 
         _ = await performCompaction(
-            history,
+            messages,
+            systemParts: systemParts,
             session: session,
             targetTokenBudget: Int(Double(contextWindowSize) * 0.4),
             modelContext: modelContext
@@ -533,8 +529,6 @@ public final class ChatService: ChatServiceProtocol {
         // Re-send the user message content (without creating a duplicate user message)
         stopStreaming()
 
-        let text = message.content
-
         streamingContent = ""
         streamingReasoning = ""
         streamingError = nil
@@ -567,7 +561,7 @@ public final class ChatService: ChatServiceProtocol {
                 return
             }
 
-            guard let client = providerService.makeClient(
+            guard let client = await providerService.makeClient(
                 for: session,
                 profiles: profiles
             ) else {
@@ -582,7 +576,7 @@ public final class ChatService: ChatServiceProtocol {
 
             // Build history up to and including the resubmitted user message
             let updatedSorted = session.sortedMessages
-            var history = MessageConverter.toChatMessages(updatedSorted)
+            let (recordSystemParts, history) = MessageConverter.toMessages(updatedSorted)
 
             // Resolve the provider profile for prompt selection
             let profile = providerService.resolvedProfile(
@@ -590,79 +584,59 @@ public final class ChatService: ChatServiceProtocol {
             )
 
             // Apply context window management: compaction then windowing
+            var systemParts = recordSystemParts
+            var messages = history
             if let self {
-                history = await self.compactHistoryIfNeeded(
-                    history, session: session, profile: profile,
+                let compacted = await self.compactHistoryIfNeeded(
+                    messages, systemParts: systemParts, session: session, profile: profile,
                     modelContext: modelContext
                 )
-                history = self.applyMaxMessagesWindow(history, session: session)
+                systemParts = compacted.systemParts
+                messages = self.applyMaxMessagesWindow(compacted.messages, session: session)
             }
 
-            // Assemble the full system prompt (provider + user + skills + instructions + env)
-            let systemPrompt: String? = profile.flatMap { p in
-                self?.assembleSystemPrompt(session: session, profile: p)
+            // Assemble the full system prompt (provider + user + skills + instructions + env),
+            // followed by the history's system parts (e.g. compaction summaries).
+            let systemPrompt: [String] = if let profile, let self {
+                [self.assembleSystemPrompt(session: session, profile: profile)] + systemParts
+            } else {
+                systemParts
             }
 
-            let temperature = session.temperature
-
-            var extraFields: [String: JSONValue] = [:]
-            if let temperature {
-                extraFields["temperature"] = .double(temperature)
-            }
-            let requestContext = extraFields.isEmpty ? nil : RequestContext(extraFields: extraFields)
-
-            // Resolve max tool rounds (default 10 matches AgentRunKit)
+            // Resolve max tool rounds (default 10 matches the agent loop)
             let maxToolRounds = session.maxToolRounds ?? 10
 
+            let options: GenerationOptions
+            let retryPolicy: RetryPolicy
+            if let profile {
+                options = providerService.makeGenerationOptions(
+                    for: session, profile: profile, model: client.model
+                )
+                retryPolicy = providerService.makeRetryPolicy(for: profile)
+            } else {
+                options = GenerationOptions()
+                retryPolicy = RetryPolicy()
+            }
+
             let toolContext = QuackToolContext(workingDirectory: session.workingDirectory)
-            let chat = Chat<QuackToolContext>(
+            let approvalHandler = self?.makeApprovalHandler()
+            let loop = AgentLoop<QuackToolContext>(
                 client: client,
                 tools: tools,
                 systemPrompt: systemPrompt,
+                options: options,
                 maxToolRounds: maxToolRounds,
-                approvalPolicy: approvalPolicy
+                approvalPolicy: approvalPolicy,
+                approvalHandler: approvalHandler,
+                retryPolicy: retryPolicy
             )
 
-            // Build approval handler that suspends until the user responds.
-            let approvalHandler: ToolApprovalHandler = { [weak self] request in
-                return await withCheckedContinuation { continuation in
-                    Task { @MainActor in
-                        self?.approvalContinuations[request.toolCallId] = continuation
-                        self?.handleApprovalRequest(request)
-                    }
-                }
-            }
-
-            let resubmitAttachments = decodeAttachments(from: message.attachmentsJSON)
-            let streamHistory = Array(history.dropLast())
-
             do {
-                if resubmitAttachments.isEmpty {
-                    for try await event in chat.stream(
-                        text,
-                        history: streamHistory,
-                        context: toolContext,
-                        requestContext: requestContext,
-                        approvalHandler: approvalHandler
-                    ) {
-                        guard !Task.isCancelled else { break }
-                        self?.handleStreamEvent(event, sessionID: sessionID)
-                    }
-                } else {
-                    let contentParts = MessageConverter.contentParts(
-                        text: text,
-                        attachments: resubmitAttachments
-                    )
-                    for try await event in chat.stream(
-                        contentParts,
-                        history: streamHistory,
-                        context: toolContext,
-                        requestContext: requestContext,
-                        approvalHandler: approvalHandler
-                    ) {
-                        guard !Task.isCancelled else { break }
-                        self?.handleStreamEvent(event, sessionID: sessionID)
-                    }
+                let stream = loop.stream(messages: messages, context: toolContext)
+
+                for try await event in stream {
+                    guard !Task.isCancelled else { break }
+                    self?.handleStreamEvent(event, sessionID: sessionID)
                 }
             } catch {
                 await MainActor.run {
@@ -679,7 +653,7 @@ public final class ChatService: ChatServiceProtocol {
 
     // MARK: - Private
 
-    private func handleStreamEvent(_ event: StreamEvent, sessionID: UUID) {
+    private func handleStreamEvent(_ event: AgentStreamEvent, sessionID: UUID) {
         // Begin the stream interval on the first event if needed.
         if streamIntervalState == nil {
             streamIntervalState = Self.signposter.beginInterval(
@@ -688,7 +662,7 @@ public final class ChatService: ChatServiceProtocol {
             )
         }
 
-        switch event.kind {
+        switch event {
         case .delta(let text):
             let totalChars = self.streamingContent.count + text.count
             Self.signposter.emitEvent("streamDelta", "\(text.count) chars, total \(totalChars)")
@@ -728,35 +702,22 @@ public final class ChatService: ChatServiceProtocol {
                 }
             }
 
-        case .toolApprovalRequested:
-            // Approval state is managed by handleApprovalRequest() called
-            // from the approval handler closure. No additional action needed.
-            break
-
-        case .toolApprovalResolved:
-            // State transitions are handled by approveToolCall(id:) and
-            // denyToolCall(id:) called from the UI. No additional action needed.
-            break
-
-        case .finished(let usage, _, _, let history):
-            streamedInputTokens = usage.input
-            streamedOutputTokens = usage.output
-            streamedReasoningTokens = usage.reasoning
+        case .finished(let usage, let history):
+            streamedInputTokens = usage.inputTokens
+            streamedOutputTokens = usage.outputTokens
+            streamedReasoningTokens = usage.reasoningTokens
             finishedHistory = history
             // Extract tool call arguments from the finished history.
-            // The history contains AssistantMessages with ToolCalls that have arguments.
-            for message in history {
-                if case .assistant(let assistantMsg) = message {
-                    for toolCall in assistantMsg.toolCalls {
-                        if let index = activeToolCalls.firstIndex(where: { $0.id == toolCall.id }) {
-                            activeToolCalls[index].arguments = toolCall.arguments
-                        }
+            // The history contains assistant messages with tool calls that
+            // have arguments.
+            for message in history where message.role == .assistant {
+                for block in message.content {
+                    if case .toolCall(let toolCall) = block,
+                       let index = activeToolCalls.firstIndex(where: { $0.id == toolCall.id }) {
+                        activeToolCalls[index].arguments = toolCall.arguments
                     }
                 }
             }
-
-        default:
-            break
         }
     }
 
@@ -813,7 +774,7 @@ public final class ChatService: ChatServiceProtocol {
             session.messages.append(record)
 
             // Create tool result records for any completed tool calls so the
-            // Anthropic API sees matching tool_result blocks for every tool_use.
+            // provider sees matching tool result blocks for every tool call.
             for toolCall in activeToolCalls {
                 let resultContent: String
                 switch toolCall.state {
@@ -846,44 +807,55 @@ public final class ChatService: ChatServiceProtocol {
 
     /// Persist new messages from the finished history into the session.
     ///
-    /// The history from AgentRunKit contains the full conversation thread:
-    /// `[.system, ...prior history..., .user, .assistant(toolCalls), .tool, ..., .assistant(final)]`
+    /// The history from the agent loop contains the full conversation thread:
+    /// `[..., .user, .assistant(toolCalls), .tool, ..., .assistant(final)]`
     ///
     /// We extract only the new messages produced during this streaming session
     /// (everything after the last `.user` message) and create `ChatMessageRecord`
-    /// objects for each. This ensures that assistant messages with `tool_use` blocks
-    /// are always followed by corresponding `tool_result` messages, which the
-    /// Anthropic API requires.
+    /// objects for each. This ensures that assistant messages with tool calls
+    /// are always followed by corresponding tool result messages, which the
+    /// providers require.
     private func persistFromHistory(
-        _ history: [ChatMessage],
+        _ history: [Message],
         session: ChatSession,
         modelContext: ModelContext
     ) {
         // Find the index of the last user message — everything after it is new
-        guard let lastUserIndex = history.lastIndex(where: { msg in
-            if case .user = msg { return true }
-            if case .userMultimodal = msg { return true }
-            return false
-        }) else { return }
+        guard let lastUserIndex = history.lastIndex(where: { $0.role == .user }) else { return }
 
         var newMessages = Array(history[(lastUserIndex + 1)...])
         guard !newMessages.isEmpty else { return }
 
-        // Ensure every tool_use in the last assistant message has a matching
+        // Ensure every tool call in the last assistant message has a matching
         // tool result. During cancellation, the history may contain an
         // assistant message with tool calls where some or all tool results
         // are missing (tool execution was interrupted). We append synthetic
         // tool results for any that are missing.
-        if case .assistant(let lastAssistant) = newMessages.last,
-           !lastAssistant.toolCalls.isEmpty {
+        if let lastMessage = newMessages.last, lastMessage.role == .assistant {
+            let toolCalls = Self.toolCalls(in: lastMessage)
             let existingToolResultIds = Set(
-                newMessages.compactMap { msg -> String? in
-                    if case .tool(let id, _, _) = msg { return id }
-                    return nil
+                newMessages.flatMap { message -> [String] in
+                    message.content.compactMap { block in
+                        if case .toolResult(let result) = block { return result.callID }
+                        return nil
+                    }
                 }
             )
-            for tc in lastAssistant.toolCalls where !existingToolResultIds.contains(tc.id) {
-                newMessages.append(.tool(id: tc.id, name: tc.name, content: "Tool call was interrupted."))
+            for call in toolCalls where !existingToolResultIds.contains(call.id) {
+                newMessages.append(
+                    Message(
+                        role: .tool,
+                        content: [
+                            .toolResult(
+                                ToolResultBlock(
+                                    callID: call.id,
+                                    name: call.name,
+                                    output: "Tool call was interrupted."
+                                )
+                            )
+                        ]
+                    )
+                )
             }
         }
 
@@ -897,25 +869,28 @@ public final class ChatService: ChatServiceProtocol {
         // The final assistant message (the one with no tool calls) gets the
         // accumulated streaming content, reasoning, and token counts.
         // Intermediate assistant messages get their tool calls from the history.
-        let lastAssistantIndex = newMessages.lastIndex(where: { msg in
-            if case .assistant = msg { return true }
-            return false
-        })
+        let lastAssistantIndex = newMessages.lastIndex(where: { $0.role == .assistant })
 
         for (offset, message) in newMessages.enumerated() {
             let record: ChatMessageRecord
             let isLastAssistant = offset == lastAssistantIndex
 
-            switch message {
-            case .assistant(let assistantMsg):
+            switch message.role {
+            case .assistant:
+                let toolCalls = Self.toolCalls(in: message)
+                let messageText = message.content.compactMap(\.text).joined(separator: "\n")
+                let messageReasoning = message.content.compactMap { block -> String? in
+                    if case .thinking(let thinking) = block { return thinking.text }
+                    return nil
+                }.joined(separator: "\n")
+
                 if isLastAssistant {
                     // Final assistant message: use the streamed content, reasoning,
                     // and token usage. Also include tool calls if any (rare for
                     // the final message but possible).
-                    let toolCalls = assistantMsg.toolCalls
-                    let toolCallsForRecord: [ActiveToolCall] = toolCalls.map { tc in
-                        activeToolCallMap[tc.id] ?? ActiveToolCall(
-                            id: tc.id, name: tc.name, arguments: tc.arguments,
+                    let toolCallsForRecord: [ActiveToolCall] = toolCalls.map { call in
+                        activeToolCallMap[call.id] ?? ActiveToolCall(
+                            id: call.id, name: call.name, arguments: call.arguments,
                             state: .completed("")
                         )
                     }
@@ -935,10 +910,9 @@ public final class ChatService: ChatServiceProtocol {
                 } else {
                     // Intermediate assistant message: has tool calls but
                     // typically empty or minimal text content.
-                    let toolCalls = assistantMsg.toolCalls
-                    let toolCallsForRecord: [ActiveToolCall] = toolCalls.map { tc in
-                        activeToolCallMap[tc.id] ?? ActiveToolCall(
-                            id: tc.id, name: tc.name, arguments: tc.arguments,
+                    let toolCallsForRecord: [ActiveToolCall] = toolCalls.map { call in
+                        activeToolCallMap[call.id] ?? ActiveToolCall(
+                            id: call.id, name: call.name, arguments: call.arguments,
                             state: .completed("")
                         )
                     }
@@ -946,33 +920,37 @@ public final class ChatService: ChatServiceProtocol {
 
                     // Build segments for this intermediate message
                     var intermediateSegments: [StreamingSegment] = []
-                    if !assistantMsg.content.isEmpty {
-                        intermediateSegments.append(.text(assistantMsg.content))
+                    if !messageText.isEmpty {
+                        intermediateSegments.append(.text(messageText))
                     }
-                    for tc in toolCalls {
-                        intermediateSegments.append(.toolCall(id: tc.id))
+                    for call in toolCalls {
+                        intermediateSegments.append(.toolCall(id: call.id))
                     }
                     let segmentsJSON = Self.encodeContentSegments(intermediateSegments)
 
                     record = ChatMessageRecord(
                         role: .assistant,
-                        content: assistantMsg.content,
-                        reasoning: assistantMsg.reasoning?.content,
+                        content: messageText,
+                        reasoning: messageReasoning.isEmpty ? nil : messageReasoning,
                         toolCallsJSON: toolCallsJSON,
                         contentSegmentsJSON: segmentsJSON
                     )
                 }
 
-            case .tool(let id, let name, let content):
+            case .tool:
+                guard let result = message.content.compactMap({ block -> ToolResultBlock? in
+                    if case .toolResult(let result) = block { return result }
+                    return nil
+                }).first else { continue }
                 record = ChatMessageRecord(
                     role: .tool,
-                    content: content,
-                    toolCallId: id,
-                    toolName: name
+                    content: result.output,
+                    toolCallId: result.callID,
+                    toolName: result.name
                 )
 
-            default:
-                // Skip system/user messages — they're already persisted
+            case .user:
+                // Already persisted
                 continue
             }
 
@@ -986,65 +964,60 @@ public final class ChatService: ChatServiceProtocol {
     /// Apply `maxMessages` windowing to a message history.
     ///
     /// If `maxMessages` is set on the session, keeps only the most recent
-    /// messages while always preserving any leading system messages. The
-    /// persisted `ChatMessageRecord` objects are not affected.
+    /// messages. System content is carried separately from the history, so
+    /// it is unaffected by windowing. The persisted `ChatMessageRecord`
+    /// objects are not affected.
     private func applyMaxMessagesWindow(
-        _ history: [ChatMessage],
+        _ history: [Message],
         session: ChatSession
-    ) -> [ChatMessage] {
+    ) -> [Message] {
         guard let maxMessages = session.maxMessages, maxMessages > 0,
               history.count > maxMessages else {
             return history
         }
 
-        // Separate leading system messages from the rest
-        let systemPrefix = history.prefix(while: { msg in
-            if case .system = msg { return true }
-            return false
-        })
-        let rest = history.dropFirst(systemPrefix.count)
-
-        // Keep the most recent messages from the non-system portion
-        let windowSize = max(1, maxMessages - systemPrefix.count)
-        let windowed = rest.suffix(windowSize)
-
-        return Array(systemPrefix) + Array(windowed)
+        return Array(history.suffix(maxMessages))
     }
 
     /// Check whether the conversation should be compacted and, if so, perform
     /// compaction by summarizing older messages using the on-device model.
     ///
     /// Returns a (possibly modified) message history where older messages have
-    /// been replaced with a summary. Also persists the compaction summary as a
-    /// `ChatMessageRecord` in the session.
+    /// been replaced with a summary, with the summary appended to the system
+    /// parts. The summary is also persisted as a `ChatMessageRecord` in the
+    /// session.
     ///
     /// - Parameters:
-    ///   - history: The full converted message history.
+    ///   - messages: The full converted message history.
+    ///   - systemParts: System prompt parts derived from persisted records.
     ///   - session: The current chat session.
     ///   - profile: The resolved provider profile (for context window size).
     ///   - modelContext: The SwiftData model context for persistence.
-    /// - Returns: The message history, compacted if needed.
+    /// - Returns: The system parts and message history, compacted if needed.
     private func compactHistoryIfNeeded(
-        _ history: [ChatMessage],
+        _ messages: [Message],
+        systemParts: [String],
         session: ChatSession,
         profile: ProviderProfile?,
         modelContext: ModelContext
-    ) async -> [ChatMessage] {
+    ) async -> (systemParts: [String], messages: [Message]) {
         guard let contextWindowSize = profile?.contextWindowSize, contextWindowSize > 0 else {
-            return history
+            return (systemParts, messages)
         }
 
         let threshold = session.compactionThreshold ?? 0.7
         let tokenLimit = Int(Double(contextWindowSize) * threshold)
 
         // Estimate token usage from the history
-        let estimatedTokens = Self.estimateTokenCount(history)
+        let usageByMessageID = Self.tokenUsageByMessageID(session.sortedMessages)
+        let estimatedTokens = Self.estimateTokenCount(messages, usageByMessageID: usageByMessageID)
         guard estimatedTokens > tokenLimit else {
-            return history
+            return (systemParts, messages)
         }
 
         return await performCompaction(
-            history,
+            messages,
+            systemParts: systemParts,
             session: session,
             targetTokenBudget: Int(Double(contextWindowSize) * 0.4),
             modelContext: modelContext
@@ -1055,28 +1028,27 @@ public final class ChatService: ChatServiceProtocol {
     /// messages and replacing them with a summary.
     ///
     /// Keeps the most recent messages that fit within `targetTokenBudget` and
-    /// summarizes everything before that point.
+    /// summarizes everything before that point. The summary is appended to the
+    /// system parts and persisted as a system record.
     private func performCompaction(
-        _ history: [ChatMessage],
+        _ messages: [Message],
+        systemParts: [String],
         session: ChatSession,
         targetTokenBudget: Int,
         modelContext: ModelContext
-    ) async -> [ChatMessage] {
-        // Separate leading system messages
-        let systemPrefix = history.prefix(while: { msg in
-            if case .system = msg { return true }
-            return false
-        })
-        let rest = Array(history.dropFirst(systemPrefix.count))
+    ) async -> (systemParts: [String], messages: [Message]) {
+        guard messages.count > 2 else { return (systemParts, messages) }
 
-        guard rest.count > 2 else { return history }
+        let usageByMessageID = Self.tokenUsageByMessageID(session.sortedMessages)
 
         // Walk backwards from the end to find the split point: keep recent
         // messages that fit within the target budget.
         var recentTokens = 0
-        var splitIndex = rest.count
-        for i in stride(from: rest.count - 1, through: 0, by: -1) {
-            let msgTokens = Self.estimateMessageTokenCount(rest[i])
+        var splitIndex = messages.count
+        for i in stride(from: messages.count - 1, through: 0, by: -1) {
+            let msgTokens = Self.estimateMessageTokenCount(
+                messages[i], usageByMessageID: usageByMessageID
+            )
             if recentTokens + msgTokens > targetTokenBudget {
                 splitIndex = i + 1
                 break
@@ -1086,14 +1058,14 @@ public final class ChatService: ChatServiceProtocol {
         }
 
         // Ensure we're summarizing at least something
-        guard splitIndex > 0 else { return history }
+        guard splitIndex > 0 else { return (systemParts, messages) }
 
-        // Ensure the split doesn't break a tool_use/tool_result pair.
-        // If the message at splitIndex is a .tool result, move the split
+        // Ensure the split doesn't break a tool call/result pair.
+        // If the message at splitIndex is a tool result, move the split
         // forward to include it and its preceding assistant message.
         var adjustedSplit = splitIndex
-        while adjustedSplit < rest.count {
-            if case .tool = rest[adjustedSplit] {
+        while adjustedSplit < messages.count {
+            if messages[adjustedSplit].role == .tool {
                 adjustedSplit += 1
             } else {
                 break
@@ -1101,26 +1073,28 @@ public final class ChatService: ChatServiceProtocol {
         }
         splitIndex = adjustedSplit
 
-        let olderMessages = Array(rest[..<splitIndex])
-        let recentMessages = Array(rest[splitIndex...])
+        let olderMessages = Array(messages[..<splitIndex])
+        let recentMessages = Array(messages[splitIndex...])
 
-        guard !olderMessages.isEmpty else { return history }
+        guard !olderMessages.isEmpty else { return (systemParts, messages) }
 
         // Build the transcript for summarization
-        let transcript: [(role: String, content: String)] = olderMessages.compactMap { msg in
-            switch msg {
-            case .system(let content):
-                return (role: "system", content: content)
-            case .user(let content):
-                return (role: "user", content: content)
-            case .userMultimodal:
-                return (role: "user", content: "[multimodal content]")
-            case .assistant(let assistantMsg):
-                return (role: "assistant", content: assistantMsg.content)
-            case .tool(_, let name, let content):
-                return (role: "tool(\(name))", content: String(content.prefix(200)))
-            @unknown default:
-                return nil
+        let transcript: [(role: String, content: String)] = olderMessages.compactMap { message in
+            switch message.role {
+            case .user:
+                let text = message.content.compactMap(\.text).joined(separator: "\n")
+                return (role: "user", content: text.isEmpty ? "[multimodal content]" : text)
+            case .assistant:
+                let text = message.content.compactMap(\.text).joined(separator: "\n")
+                return (role: "assistant", content: text)
+            case .tool:
+                let result = message.content.compactMap { block -> ToolResultBlock? in
+                    if case .toolResult(let result) = block { return result }
+                    return nil
+                }.first
+                guard let result else { return nil }
+                let name = result.name ?? "tool"
+                return (role: "tool(\(name))", content: String(result.output.prefix(200)))
             }
         }
 
@@ -1147,9 +1121,7 @@ public final class ChatService: ChatServiceProtocol {
         session.messages.append(summaryRecord)
         try? modelContext.save()
 
-        // Build the compacted history
-        let summaryMessage: ChatMessage = .system(summary)
-        return Array(systemPrefix) + [summaryMessage] + recentMessages
+        return (systemParts + [summary], recentMessages)
     }
 
     /// Rough token count estimation for a message history.
@@ -1157,38 +1129,63 @@ public final class ChatService: ChatServiceProtocol {
     /// Uses persisted token counts from assistant messages where available,
     /// and a character-based heuristic (1 token per 4 characters) for other
     /// message types.
-    private static func estimateTokenCount(_ history: [ChatMessage]) -> Int {
-        history.reduce(0) { total, msg in total + estimateMessageTokenCount(msg) }
+    private static func estimateTokenCount(
+        _ history: [Message],
+        usageByMessageID: [UUID: Int]
+    ) -> Int {
+        history.reduce(0) { total, msg in
+            total + estimateMessageTokenCount(msg, usageByMessageID: usageByMessageID)
+        }
     }
 
     /// Estimate the token count of a single message.
-    private static func estimateMessageTokenCount(_ message: ChatMessage) -> Int {
-        switch message {
-        case .system(let content), .user(let content):
-            return max(1, content.count / 4)
-        case .userMultimodal(let parts):
-            return parts.reduce(0) { subtotal, part in
-                switch part {
-                case .text(let text):
-                    return subtotal + max(1, text.count / 4)
-                case .imageBase64:
-                    return subtotal + 1000  // rough estimate for images
-                case .pdfBase64:
-                    return subtotal + 2000
-                @unknown default:
-                    return subtotal + 100
-                }
+    private static func estimateMessageTokenCount(
+        _ message: Message,
+        usageByMessageID: [UUID: Int]
+    ) -> Int {
+        // Use the persisted token usage when this message corresponds to an
+        // assistant record that captured it.
+        if let usage = usageByMessageID[message.id] {
+            return usage
+        }
+
+        var total = 0
+        for block in message.content {
+            switch block {
+            case .text(let text):
+                total += max(1, text.count / 4)
+            case .image:
+                total += 1000  // rough estimate for images
+            case .file(let file):
+                total += file.isPDF ? 2000 : max(1, (file.textContent?.count ?? 4) / 4)
+            case .thinking(let thinking):
+                total += max(1, thinking.text.count / 4)
+            case .toolCall(let call):
+                total += max(1, call.arguments.count / 4)
+            case .toolResult(let result):
+                total += max(1, result.output.count / 4)
             }
-        case .assistant(let assistantMsg):
-            // Use actual token count if available
-            if let usage = assistantMsg.tokenUsage {
-                return usage.input + usage.output
+        }
+        return max(1, total)
+    }
+
+    /// Maps message IDs to the total token usage recorded on their persisted
+    /// assistant records, for token estimation during compaction.
+    private static func tokenUsageByMessageID(_ records: [ChatMessageRecord]) -> [UUID: Int] {
+        var map: [UUID: Int] = [:]
+        for record in records where record.role == .assistant {
+            if let input = record.inputTokens {
+                map[record.id] = input + (record.outputTokens ?? 0)
             }
-            return max(1, assistantMsg.content.count / 4)
-        case .tool(_, _, let content):
-            return max(1, content.count / 4)
-        @unknown default:
-            return 100
+        }
+        return map
+    }
+
+    /// The tool calls an assistant message contains.
+    private static func toolCalls(in message: Message) -> [ToolCallBlock] {
+        message.content.compactMap { block in
+            if case .toolCall(let call) = block { return call }
+            return nil
         }
     }
 
@@ -1301,13 +1298,4 @@ private func buildEnvironmentBlock(workingDirectory: String?) -> String {
     lines.append("  Today's date: \(todayString)")
 
     return "\n\n<env>\n" + lines.joined(separator: "\n") + "\n</env>"
-}
-
-private extension ChatMessage {
-    var isUser: Bool {
-        switch self {
-        case .user: true
-        default: false
-        }
-    }
 }
