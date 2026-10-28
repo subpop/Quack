@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import Observation
-import QuackInterface
 
 /// A minimal ``ModelListServiceProtocol`` implementation for SwiftUI previews.
 ///

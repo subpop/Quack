@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 /// Displays the system prompt editor with an AI-powered prompt generation popover.
 struct InspectorPromptTab: View {

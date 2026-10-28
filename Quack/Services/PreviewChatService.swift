@@ -14,7 +14,6 @@
 
 import Foundation
 import Observation
-import QuackInterface
 import SwiftData
 
 /// A minimal no-op ``ChatServiceProtocol`` implementation for SwiftUI previews.

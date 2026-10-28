@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 /// A compact bar that shows aggregated input tokens, output tokens, and
 /// estimated cost for a chat session. Numbers animate with a sliding digit

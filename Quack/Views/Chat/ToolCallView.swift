@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import SwiftUI
-import QuackInterface
+import InferenceKit
 
 // MARK: - Unified Tool Call Display Data
 

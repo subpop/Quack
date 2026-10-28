@@ -15,7 +15,6 @@
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
-import QuackInterface
 
 /// Displays session statistics including token counts, a distribution bar, and estimated cost.
 struct InspectorSessionTab: View {

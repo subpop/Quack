@@ -45,7 +45,7 @@ Dependencies are managed via Swift Package Manager and resolve automatically on 
 Run the test suite from Xcode (Cmd+U), or from the command line:
 
 ```sh
-xcodebuild test -project Quack.xcodeproj -scheme QuackKitTests
+xcodebuild test -project Quack.xcodeproj -scheme Quack
 ```
 
 ## Supported Providers

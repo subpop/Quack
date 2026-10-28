@@ -14,7 +14,6 @@
 
 import AppKit
 import Foundation
-import QuackInterface
 import UniformTypeIdentifiers
 
 /// Converts a `ChatSession` transcript into Markdown and presents a save panel.

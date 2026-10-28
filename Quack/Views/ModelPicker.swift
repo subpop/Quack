@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import SwiftUI
-import QuackInterface
 
 /// A model selection picker that lists models from the provider's API
 /// (or hardcoded fallbacks) with a "Custom..." option for arbitrary model IDs.

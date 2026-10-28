@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 /// Displays built-in tool toggles and MCP server connections with per-tool permission pickers.
 struct InspectorToolsTab: View {

@@ -35,7 +35,7 @@
             parallelizable = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "3B7BF95A2F75862400C9A0FD"
+               BlueprintIdentifier = "3B5852F22F9004380044E307"
                BuildableName = "QuackTests.xctest"
                BlueprintName = "QuackTests"
                ReferencedContainer = "container:Quack.xcodeproj">

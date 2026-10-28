@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import SwiftUI
-import QuackInterface
 
 /// The tabs available in the chat inspector, displayed as an icon-only segmented control.
 enum ChatInspectorTab: String, CaseIterable, Identifiable, InspectorTabItem {

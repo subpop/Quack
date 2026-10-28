@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import SwiftUI
-import QuackInterface
 
 /// Settings tab for managing local MLX models.
 ///

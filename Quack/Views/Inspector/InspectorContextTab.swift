@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 /// Displays skills toggles and context management settings (compaction threshold, max messages).
 struct InspectorContextTab: View {

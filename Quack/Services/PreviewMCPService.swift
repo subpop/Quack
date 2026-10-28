@@ -14,7 +14,6 @@
 
 import Foundation
 import Observation
-import QuackInterface
 
 /// A minimal no-op ``MCPServiceProtocol`` implementation for SwiftUI previews.
 @Observable

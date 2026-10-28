@@ -64,27 +64,27 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## Project Overview
 
-Quack is a native macOS AI chat client built with SwiftUI. The codebase is
-organized into three layers:
-
-- **Quack/** -- App target (SwiftUI views, entry point)
-- **QuackKit/** -- Framework target (LLM service provider integration, services,
-  view models, tools)
-- **Packages/QuackInterface/** -- Local SPM package (shared protocols and
-  model types; depends on InferenceKit for inference types)
+Quack is a native macOS AI chat client built with SwiftUI. All app code lives
+in the single **Quack** app target under `Quack/`, organized into
+subdirectories: `Views/`, `Services/`, `BuiltInTools/`, `Tools/`, `Protocols/`,
+`Models/`, `Types/`, and `Utilities/`. Tests live in `QuackTests/` and run
+hosted inside the app.
 
 Two sibling checkouts provide the underlying SDKs, referenced by local path:
 **InferenceKit** (LLM inference engines, `../InferenceKit`) and **MCPKit**
 (MCP client transport, `../MCPKit`).
 
-Views program against `QuackInterface` protocols, not concrete SDK types.
-Only `QuackApp.swift` imports `QuackKit` directly.
+Views program against the protocols in `Quack/Protocols/`, not concrete SDK
+service types. This boundary is enforced by convention, not by separate
+modules.
 
 ## Build & Test
 
 - Open `Quack.xcodeproj` in Xcode 26+.
 - Build: `Cmd+B` with the **Quack** scheme selected.
-- Run tests: `Cmd+U` or use `xcodebuild test`.
+- Run tests: `Cmd+U` or use `xcodebuild test`. Tests are hosted in the app;
+  `QuackApp.isRunningTests` disables app side effects (secrets injection,
+  Sparkle, skill scanning) while tests run.
 - Requires macOS 26.0 (Tahoe) or later.
 
 ## Code Conventions
@@ -114,12 +114,14 @@ Only `QuackApp.swift` imports `QuackKit` directly.
 
 ## Architecture Rules
 
-- Never import `InferenceKit`, `MCPKit`, or `QuackKit` from view code. Views
-  depend only on `QuackInterface` protocols.
-- New SDK wrappers go in `QuackKit/`. New protocols and shared models go
-  in `Packages/QuackInterface/`.
+- View code programs against the protocols in `Quack/Protocols/` rather than
+  SDK service types. Importing `InferenceKit` in views is acceptable for
+  shared value types (e.g. `JSONValue`); avoid importing `MCPKit` from view
+  code.
+- New SDK wrappers go in `Quack/Services/`. New shared protocols go in
+  `Quack/Protocols/`; shared models go in `Quack/Models/`.
 - Previews must work without loading the Metal framework. Use mock
-  implementations that conform to `QuackInterface` protocols.
+  implementations that conform to the protocols in `Quack/Protocols/`.
 
 ## UI Design
 

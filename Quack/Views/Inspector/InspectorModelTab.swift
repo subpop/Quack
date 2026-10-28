@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 /// Displays model selection (provider and model pickers) and inference parameters
 /// (temperature, max tokens, reasoning effort, max tool rounds).

@@ -14,7 +14,6 @@
 
 import AppKit
 import UserNotifications
-import QuackKit
 
 /// Manages Notification Center notifications and dock icon badges for events
 /// that require user attention when the app is not frontmost.

@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 /// A helper type for inline-editable environment variable rows.
 private struct EnvVariable: Identifiable {

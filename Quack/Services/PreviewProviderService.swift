@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import Observation
-import QuackInterface
 
 /// A minimal no-op ``ProviderServiceProtocol`` implementation for SwiftUI previews.
 @Observable

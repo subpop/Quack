@@ -14,7 +14,6 @@
 
 import SwiftUI
 import UniformTypeIdentifiers
-import QuackInterface
 
 /// Sheet for creating a new chat session with optional configuration,
 /// including a working directory for project-scoped file and command operations.

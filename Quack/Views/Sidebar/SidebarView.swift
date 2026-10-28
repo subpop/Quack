@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 struct SidebarView: View {
     @Environment(\.modelContext) private var modelContext

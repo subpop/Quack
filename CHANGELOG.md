@@ -2,6 +2,8 @@
 
 - 🔁 Replaced AgentRunKit with InferenceKit (LLM inference) and MCPKit (MCP
   transport) as local sibling packages
+- 🏗️ Collapsed the QuackKit framework and QuackInterface package into the
+  app target; Quack is now a single module with no embedded framework
 - 💥 Removed the Vertex AI (Claude) platform; stored profiles are deleted on
   first launch. Use first-party Anthropic or Vertex AI (Gemini) instead
 - 🧠 Reasoning effort now maps to each model's supported thinking

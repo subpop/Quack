@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 struct MainView: View {
     @Environment(\.modelContext) private var modelContext

@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackKit
 import os
 
 @main
@@ -37,13 +36,14 @@ struct QuackApp: App {
     @Environment(\.openWindow) private var openWindow
 
     private static let isPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+    private static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     init() {
         let service = MLXModelService()
         _mlxModelService = State(initialValue: service)
         _mlxModelServiceBox = State(initialValue: MLXModelServiceBox(service: service))
 
-        guard !Self.isPreview else {
+        guard !Self.isPreview, !Self.isRunningTests else {
             _builtInToolService = State(initialValue: BuiltInToolService())
             return
         }
@@ -62,7 +62,7 @@ struct QuackApp: App {
     }
 
     var sharedModelContainer: SwiftData.ModelContainer = {
-        if isPreview {
+        if isPreview || isRunningTests {
             do {
                 let config = ModelConfiguration(isStoredInMemoryOnly: true)
                 return try ModelContainer(
@@ -137,7 +137,7 @@ struct QuackApp: App {
                 .environment(modelPricingService)
                 .environment(\.mlxModelServiceBox, mlxModelServiceBox)
                 .task {
-                    guard !Self.isPreview else { return }
+                    guard !Self.isPreview, !Self.isRunningTests else { return }
 
                     chatService.notificationService = notificationService
                     chatService.skillService = skillService

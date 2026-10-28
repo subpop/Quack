@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 struct ToolsSettingsView: View {
     @Environment(\.modelContext) private var modelContext

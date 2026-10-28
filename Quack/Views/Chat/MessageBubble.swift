@@ -14,7 +14,6 @@
 
 import SwiftUI
 import SwiftData
-import QuackInterface
 
 struct MessageBubble: View {
     let message: ChatMessageRecord

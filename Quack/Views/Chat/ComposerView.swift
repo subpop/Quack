@@ -14,8 +14,6 @@
 
 import SwiftUI
 import UniformTypeIdentifiers
-import QuackInterface
-import QuackKit
 
 struct ComposerView: View {
     @State private var inputText = ""

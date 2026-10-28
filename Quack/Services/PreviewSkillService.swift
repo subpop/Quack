@@ -15,7 +15,6 @@
 import Foundation
 import Observation
 import SwiftData
-import QuackInterface
 
 /// A minimal no-op ``SkillServiceProtocol`` implementation for SwiftUI previews.
 @Observable
