@@ -20,7 +20,7 @@ import InferenceKit
 /// On first access for a given profile, the service attempts to query the
 /// provider's API via `InferenceClient.discoverModels(provider:)`. If the API call
 /// succeeds and returns a non-empty list, the result is cached. Otherwise,
-/// the service falls back to `ProviderPlatform.knownModels`.
+/// the service falls back to `ProviderPlatform.knownModels(for:)`.
 ///
 /// The cache is keyed by `ProviderProfile.id` and is invalidated when the
 /// profile's configuration changes (e.g., URL or API key).
@@ -50,20 +50,20 @@ public final class ModelListService: ModelListServiceProtocol {
 
     /// Returns the cached or fallback model list for the given profile.
     ///
-    /// If models haven't been fetched yet, returns `ProviderPlatform.knownModels`
-    /// as a synchronous fallback. Call `fetchModels(for:)` to trigger an
-    /// asynchronous API query.
+    /// If models haven't been fetched yet, returns
+    /// `ProviderPlatform.knownModels(for:)` as a synchronous fallback.
+    /// Call `fetchModels(for:)` to trigger an asynchronous API query.
     public func models(for profile: ProviderProfile) -> [String] {
         if let entry = cache[profile.id] {
             return entry.models
         }
-        return profile.platform.knownModels
+        return profile.platform.knownModels(for: profile)
     }
 
     /// Fetches models from the provider's API, caching the result.
     ///
     /// If the API returns an empty list or throws, falls back to
-    /// `ProviderPlatform.knownModels`. Safe to call multiple times --
+    /// `ProviderPlatform.knownModels(for:)`. Safe to call multiple times --
     /// concurrent requests for the same profile are coalesced.
     public func fetchModels(for profile: ProviderProfile) async {
         guard !inFlight.contains(profile.id) else { return }

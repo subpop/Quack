@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import Observation
+import InferenceKit
 
 /// A minimal no-op ``ProviderServiceProtocol`` implementation for SwiftUI previews.
 @Observable
@@ -22,6 +23,7 @@ final class PreviewProviderService: ProviderServiceProtocol {
 
     func resolvedProfile(for session: ChatSession, profiles: [ProviderProfile]) -> ProviderProfile? { nil }
     func resolvedModel(for session: ChatSession, profiles: [ProviderProfile]) -> String { "unknown" }
+    func modelConfiguration(id: String, for profile: ProviderProfile?) -> ModelConfiguration { .custom(id) }
     func fallbackProfile(from profiles: [ProviderProfile]) -> ProviderProfile? { nil }
     func invalidateCache() {}
 }

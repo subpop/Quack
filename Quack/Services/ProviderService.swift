@@ -53,6 +53,31 @@ public final class ProviderService: ProviderServiceProtocol {
         profiles.first(where: \.isEnabled) ?? profiles.first
     }
 
+    /// Resolve the InferenceKit model configuration for a model id, looking
+    /// up the bundled catalog under the platform's candidate provider ids.
+    ///
+    /// OpenAI-compatible gateways serve arbitrary model ids, so the user's
+    /// picked id always wins as the wire id. First-party platforms use the
+    /// catalog configuration as-is. A nil profile or unknown id falls back
+    /// to a custom configuration with unknown capabilities.
+    public func modelConfiguration(
+        id: String,
+        for profile: ProviderProfile?
+    ) -> InferenceKit.ModelConfiguration {
+        guard let profile else { return .custom(id) }
+
+        for providerID in profile.platform.catalogProviderIDs(for: profile) {
+            if var config = ModelCatalog.bundled.model(id, providerID: providerID) {
+                if profile.platform == .openAICompatible {
+                    config.providerModelID = id
+                }
+                return config
+            }
+        }
+
+        return .custom(id)
+    }
+
     /// Build an `InferenceClient` for the given session.
     ///
     /// Acts as a bridge: pulls configuration from the `ProviderProfile`,
@@ -71,7 +96,7 @@ public final class ProviderService: ProviderServiceProtocol {
         }
 
         let modelID = session.modelIdentifier ?? profile.defaultModel
-        let model = Self.resolveModelConfiguration(id: modelID, for: profile)
+        let model = modelConfiguration(id: modelID, for: profile)
 
         let apiKey: String?
         if profile.requiresAPIKey {
@@ -129,7 +154,7 @@ public final class ProviderService: ProviderServiceProtocol {
         // Local platforms have no reasoning support; their engines reject
         // thinking requests.
         let thinking: ThinkingConfiguration?
-        if profile.platform == .mlx || profile.platform == .foundationModels {
+        if profile.platform.isLocal {
             thinking = nil
         } else {
             thinking = Self.resolveThinking(
@@ -150,6 +175,21 @@ public final class ProviderService: ProviderServiceProtocol {
             options.promptCaching = PromptCaching()
         }
         return options
+    }
+
+    /// The thinking-token budget a UI effort rung maps to for a budget-era
+    /// model, clamped to the model's range. Also the display value for
+    /// footnotes next to the reasoning picker. Nil for "none", unset
+    /// effort, or models that do not reason via budgets.
+    public static func thinkingBudget(
+        forEffort effort: String?,
+        capability: ThinkingCapability?
+    ) -> Int? {
+        guard let effort,
+              effort != "none",
+              let range = capability?.budgetRange else { return nil }
+        let budget = effort == "max" ? range.upperBound : thinkingBudgets[effort]
+        return budget.map { min(max($0, range.lowerBound), range.upperBound) }
     }
 
     /// Build a `RetryPolicy` from the profile's stored retry settings.
@@ -193,46 +233,6 @@ public final class ProviderService: ProviderServiceProtocol {
 
     // MARK: - Private
 
-    /// Resolve the InferenceKit model configuration for a model id, looking
-    /// up the bundled catalog under the platform's candidate provider ids.
-    ///
-    /// OpenAI-compatible gateways serve arbitrary model ids, so the user's
-    /// picked id always wins as the wire id. First-party platforms use the
-    /// catalog configuration as-is. Unknown ids fall back to a custom
-    /// configuration with unknown capabilities.
-    private static func resolveModelConfiguration(
-        id: String,
-        for profile: ProviderProfile
-    ) -> InferenceKit.ModelConfiguration {
-        let candidateProviderIDs: [String]
-        switch profile.platform {
-        case .anthropic:
-            candidateProviderIDs = ["anthropic"]
-        case .gemini, .vertexGemini:
-            candidateProviderIDs = ["google"]
-        case .openAICompatible:
-            var candidates: [String] = []
-            if let modelsDevProviderID = profile.modelsDevProviderID, !modelsDevProviderID.isEmpty {
-                candidates.append(modelsDevProviderID)
-            }
-            candidates.append("openai")
-            candidateProviderIDs = candidates
-        case .foundationModels, .mlx:
-            candidateProviderIDs = []
-        }
-
-        for providerID in candidateProviderIDs {
-            if var config = ModelCatalog.bundled.model(id, providerID: providerID) {
-                if profile.platform == .openAICompatible {
-                    config.providerModelID = id
-                }
-                return config
-            }
-        }
-
-        return .custom(id)
-    }
-
     /// Parse and validate the profile's base URL.
     private static func resolveBaseURL(from profile: ProviderProfile) -> URL? {
         guard let urlString = profile.baseURL,
@@ -255,21 +255,32 @@ public final class ProviderService: ProviderServiceProtocol {
     /// Maps UI reasoning-effort strings to a `ThinkingConfiguration`,
     /// adjusted to what the model supports.
     ///
+    /// - Unset effort yields `nil` (the provider default).
+    /// - "none" turns reasoning off where the model allows it: an explicit
+    ///   `.effort(.none)` for models that take that wire value, `.disabled`
+    ///   (parameter omitted or explicitly off, per wire format) for the
+    ///   rest. Models whose thinking is always on treat "none" as unset.
     /// - Effort-era models (a `supportedEfforts` list) get the effort snapped
     ///   to the closest supported rung on the effort ladder.
     /// - Budget-era models (a `budgetRange`, no `supportedEfforts`) get a
-    ///   token budget from the legacy table, clamped to the model's range.
+    ///   token budget from the legacy table, clamped to the model's range;
+    ///   "max" maps to the top of the range.
     /// - Models with unknown capabilities pass the effort through
     ///   unvalidated.
-    /// - `"none"` and unset effort yield `nil` (the provider default).
     private static func resolveThinking(
         sessionEffort: String?,
         providerEffort: String?,
         capability: ThinkingCapability?
     ) -> ThinkingConfiguration? {
-        guard let effortString = sessionEffort ?? providerEffort,
-              effortString != "none"
-        else { return nil }
+        guard let effortString = sessionEffort ?? providerEffort else { return nil }
+
+        if effortString == "none" {
+            if let supported = capability?.supportedEfforts, supported.contains(.none) {
+                return .effort(.none)
+            }
+            if capability?.alwaysOn == true { return nil }
+            return .disabled
+        }
 
         guard let capability else {
             return ThinkingConfiguration.Effort(rawValue: effortString)
@@ -294,9 +305,9 @@ public final class ProviderService: ProviderServiceProtocol {
         }
 
         // Budget-era: map through the legacy table, clamped to the range.
-        if let range = capability.budgetRange {
-            guard let budget = thinkingBudgets[effortString] else { return nil }
-            return .budgetedTokens(min(max(budget, range.lowerBound), range.upperBound))
+        if capability.budgetRange != nil {
+            return Self.thinkingBudget(forEffort: effortString, capability: capability)
+                .map { ThinkingConfiguration.budgetedTokens($0) }
         }
 
         // Capability present but neither era is declared; pass through.

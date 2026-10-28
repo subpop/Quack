@@ -108,6 +108,15 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
         self == .anthropic
     }
 
+    /// Whether this platform runs on-device. Local engines reject thinking
+    /// requests, so reasoning controls are hidden for them.
+    public var isLocal: Bool {
+        switch self {
+        case .mlx, .foundationModels: true
+        default: false
+        }
+    }
+
     /// Default maxTokens for this platform, sized to accommodate output after reasoning.
     public var defaultMaxTokens: Int {
         switch self {
@@ -240,22 +249,41 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
         }
     }
 
-    /// Hardcoded fallback model list used when the provider API is unavailable
-    /// or does not support model listing.
-    public var knownModels: [String] {
+    /// The bundled-catalog provider ids to search for a profile's models,
+    /// most specific first.
+    public func catalogProviderIDs(for profile: ProviderProfile) -> [String] {
         switch self {
-        case .openAICompatible:
-            ["gpt-4o", "gpt-4o-mini", "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "o3", "o4-mini"]
         case .anthropic:
-            ["claude-sonnet-4-20250514", "claude-opus-4-20250514", "claude-haiku-3-5-20241022"]
-        case .foundationModels:
-            []
-        case .gemini:
-            ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"]
-        case .vertexGemini:
-            ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"]
+            return ["anthropic"]
+        case .gemini, .vertexGemini:
+            return ["google"]
+        case .openAICompatible:
+            var candidates: [String] = []
+            if let modelsDevProviderID = profile.modelsDevProviderID, !modelsDevProviderID.isEmpty {
+                candidates.append(modelsDevProviderID)
+            }
+            candidates.append("openai")
+            return candidates
+        case .foundationModels, .mlx:
+            return []
+        }
+    }
+
+    /// Fallback model list from the bundled catalog, used when the provider
+    /// API is unavailable or does not support model listing.
+    public func knownModels(for profile: ProviderProfile) -> [String] {
+        switch self {
         case .mlx:
-            mlxDownloadedModelIDsFromDisk()
+            return mlxDownloadedModelIDsFromDisk()
+        case .foundationModels:
+            return []
+        default:
+            for providerID in catalogProviderIDs(for: profile) {
+                if let models = ModelCatalog.bundled.providers[providerID], !models.isEmpty {
+                    return models.keys.sorted()
+                }
+            }
+            return []
         }
     }
 }

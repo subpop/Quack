@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import InferenceKit
 @testable import Quack
 
 struct ProviderServiceTests {
@@ -86,5 +87,115 @@ struct ProviderServiceTests {
     @Test @MainActor func invalidateCache() {
         let service = ProviderService()
         service.invalidateCache()
+    }
+
+    // MARK: - Thinking resolution
+
+    /// Builds options for a session that requests `effort` against `model`.
+    private func thinkingOptions(
+        effort: String?,
+        model: ModelConfiguration
+    ) -> GenerationOptions {
+        let profile = ProviderProfile(name: "Test", platform: .anthropic)
+        let session = ChatSession()
+        session.reasoningEffort = effort
+        return ProviderService().makeGenerationOptions(for: session, profile: profile, model: model)
+    }
+
+    @Test @MainActor func noneEffortBecomesExplicitNoneWhenModelSupportsIt() throws {
+        let model = try #require(ModelCatalog.bundled.model("gpt-6-sol", providerID: "openai"))
+        let options = thinkingOptions(effort: "none", model: model)
+        #expect(options.thinking == .effort(.none))
+    }
+
+    @Test @MainActor func noneEffortBecomesDisabledForEffortModelsWithoutNone() throws {
+        let model = try #require(ModelCatalog.bundled.model("gpt-5", providerID: "openai"))
+        let options = thinkingOptions(effort: "none", model: model)
+        #expect(options.thinking == .disabled)
+    }
+
+    @Test @MainActor func noneEffortBecomesNilWhenThinkingIsAlwaysOn() throws {
+        let model = try #require(ModelCatalog.bundled.model("claude-opus-5-5", providerID: "anthropic"))
+        let options = thinkingOptions(effort: "none", model: model)
+        #expect(options.thinking == nil)
+    }
+
+    @Test @MainActor func noneEffortBecomesDisabledForBudgetModels() throws {
+        let model = try #require(ModelCatalog.bundled.model("claude-sonnet-4-5", providerID: "anthropic"))
+        let options = thinkingOptions(effort: "none", model: model)
+        #expect(options.thinking == .disabled)
+    }
+
+    @Test @MainActor func noneEffortBecomesDisabledForUnknownModels() {
+        let options = thinkingOptions(effort: "none", model: .custom("mystery-model"))
+        #expect(options.thinking == .disabled)
+    }
+
+    @Test @MainActor func nilEffortYieldsProviderDefault() throws {
+        let model = try #require(ModelCatalog.bundled.model("gpt-5", providerID: "openai"))
+        let options = thinkingOptions(effort: nil, model: model)
+        #expect(options.thinking == nil)
+    }
+
+    @Test @MainActor func effortSnapsToClosestSupportedRung() throws {
+        // gpt-5 supports low/medium/high; "max" snaps down to high.
+        let model = try #require(ModelCatalog.bundled.model("gpt-5", providerID: "openai"))
+        let options = thinkingOptions(effort: "max", model: model)
+        #expect(options.thinking == .effort(.high))
+    }
+
+    @Test @MainActor func budgetEffortMapsThroughLegacyTable() throws {
+        let model = try #require(ModelCatalog.bundled.model("claude-sonnet-4-5", providerID: "anthropic"))
+        let options = thinkingOptions(effort: "high", model: model)
+        #expect(options.thinking == .budgetedTokens(16_384))
+        // Budget-era thinking counts against the output limit; the budget
+        // grows to fit.
+        #expect(options.maxOutputTokens ?? 0 >= 16_384 + 8_192)
+    }
+
+    @Test @MainActor func maxEffortMapsToBudgetRangeCeiling() throws {
+        let model = try #require(ModelCatalog.bundled.model("claude-sonnet-4-5", providerID: "anthropic"))
+        let options = thinkingOptions(effort: "max", model: model)
+        #expect(options.thinking == .budgetedTokens(64_000))
+    }
+
+    @Test @MainActor func unknownModelPassesEffortThrough() {
+        let options = thinkingOptions(effort: "medium", model: .custom("mystery-model"))
+        #expect(options.thinking == .effort(.medium))
+    }
+
+    // MARK: - Model configuration lookup
+
+    @Test @MainActor func modelConfigurationResolvesCatalogEntries() {
+        let service = ProviderService()
+        let profile = ProviderProfile(name: "Anthropic", platform: .anthropic)
+        let model = service.modelConfiguration(id: "claude-sonnet-4-5", for: profile)
+        #expect(model.displayName == "Claude Sonnet 4.5")
+        #expect(model.thinking?.budgetRange == 1_024...64_000)
+    }
+
+    @Test @MainActor func modelConfigurationFallsBackToCustom() {
+        let service = ProviderService()
+        let profile = ProviderProfile(name: "Anthropic", platform: .anthropic)
+        let model = service.modelConfiguration(id: "mystery-model", for: profile)
+        #expect(model.id == "mystery-model")
+        #expect(model.thinking == nil)
+    }
+
+    @Test @MainActor func modelConfigurationHandlesNilProfile() {
+        let service = ProviderService()
+        let model = service.modelConfiguration(id: "mystery-model", for: nil)
+        #expect(model.id == "mystery-model")
+        #expect(model.thinking == nil)
+    }
+
+    @Test @MainActor func modelConfigurationPrefersModelsDevProviderID() {
+        let service = ProviderService()
+        let profile = ProviderProfile(name: "Gateway", platform: .openAICompatible)
+        profile.modelsDevProviderID = "anthropic"
+        let model = service.modelConfiguration(id: "claude-sonnet-4-5", for: profile)
+        #expect(model.displayName == "Claude Sonnet 4.5")
+        // OpenAI-compatible gateways keep the user's id as the wire id.
+        #expect(model.providerModelID == "claude-sonnet-4-5")
     }
 }

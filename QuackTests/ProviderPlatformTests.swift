@@ -85,12 +85,39 @@ struct ProviderPlatformTests {
         #expect(ProviderPlatform.mlx.defaultMaxTokens == 4_096)
     }
 
-    @Test func knownModelsNotEmpty() {
-        #expect(!ProviderPlatform.openAICompatible.knownModels.isEmpty)
-        #expect(!ProviderPlatform.anthropic.knownModels.isEmpty)
-        #expect(!ProviderPlatform.gemini.knownModels.isEmpty)
-        #expect(!ProviderPlatform.vertexGemini.knownModels.isEmpty)
-        #expect(ProviderPlatform.foundationModels.knownModels.isEmpty)
+    @Test @MainActor func knownModelsFromBundledCatalog() {
+        let openAIProfile = ProviderProfile(name: "OpenAI", platform: .openAICompatible)
+        #expect(ProviderPlatform.openAICompatible.knownModels(for: openAIProfile).contains("gpt-6-sol"))
+
+        let anthropicProfile = ProviderProfile(name: "Anthropic", platform: .anthropic)
+        #expect(ProviderPlatform.anthropic.knownModels(for: anthropicProfile).contains("claude-sonnet-4-5"))
+
+        let geminiProfile = ProviderProfile(name: "Gemini", platform: .gemini)
+        #expect(!ProviderPlatform.gemini.knownModels(for: geminiProfile).isEmpty)
+
+        let vertexProfile = ProviderProfile(name: "Vertex", platform: .vertexGemini)
+        #expect(!ProviderPlatform.vertexGemini.knownModels(for: vertexProfile).isEmpty)
+
+        let localProfile = ProviderProfile(name: "Local", platform: .foundationModels)
+        #expect(ProviderPlatform.foundationModels.knownModels(for: localProfile).isEmpty)
+    }
+
+    @Test @MainActor func knownModelsPreferModelsDevProviderID() {
+        let gateway = ProviderProfile(name: "Gateway", platform: .openAICompatible)
+        gateway.modelsDevProviderID = "anthropic"
+        let models = ProviderPlatform.openAICompatible.knownModels(for: gateway)
+        #expect(models.contains("claude-sonnet-4-5"))
+        #expect(!models.contains("gpt-6-sol"))
+    }
+
+    @Test @MainActor func catalogProviderIDsOrder() {
+        let gateway = ProviderProfile(name: "Gateway", platform: .openAICompatible)
+        gateway.modelsDevProviderID = "anthropic"
+        #expect(ProviderPlatform.openAICompatible.catalogProviderIDs(for: gateway) == ["anthropic", "openai"])
+        #expect(ProviderPlatform.openAICompatible.catalogProviderIDs(for: ProviderProfile(name: "Plain", platform: .openAICompatible)) == ["openai"])
+
+        #expect(ProviderPlatform.anthropic.catalogProviderIDs(for: ProviderProfile(name: "A", platform: .anthropic)) == ["anthropic"])
+        #expect(ProviderPlatform.mlx.catalogProviderIDs(for: ProviderProfile(name: "M", platform: .mlx)) == [])
     }
 
     @Test func allCasesCount() {

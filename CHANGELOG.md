@@ -8,6 +8,17 @@
   first launch. Use first-party Anthropic or Vertex AI (Gemini) instead
 - 🧠 Reasoning effort now maps to each model's supported thinking
   configuration (effort levels or token budgets)
+- 🧠 Reasoning pickers offer only the effort levels each model supports,
+  with a "None" option only where reasoning can be turned off; thinking
+  controls are hidden for on-device providers
+- 🌡️ Temperature controls are hidden for reasoning-only models that
+  reject them (OpenAI o-series, GPT-5 and later)
+- 📝 Reasoning and max-token fields show the thinking-token budget each
+  effort level maps to for budget-era models
+- 🐛 Fix the provider sheet's Base Delay placeholder showing 30 instead
+  of the actual default of 1 second
+- 🔄 Model-list fallbacks now come from the bundled model catalog instead
+  of hardcoded model ids
 - ⏳ Provider retries now happen per round, before any response text is
   emitted, so retried requests never duplicate output
 - 📂 MLX models download to the HuggingFace Hub cache layout

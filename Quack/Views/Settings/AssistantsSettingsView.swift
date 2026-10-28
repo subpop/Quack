@@ -14,6 +14,7 @@
 
 import SwiftUI
 import SwiftData
+import InferenceKit
 
 struct AssistantsSettingsView: View {
     @Environment(\.modelContext) private var modelContext
@@ -210,6 +211,7 @@ struct AssistantDetailSheet: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.providerService) private var providerService
     @Environment(\.mcpService) private var mcpService
     @Environment(\.builtInToolService) private var builtInToolService
     @Environment(\.skillService) private var skillService
@@ -360,26 +362,28 @@ struct AssistantDetailSheet: View {
 
             // Parameters
             Section("Parameters") {
-                LabeledContent(content: {
-                    Slider(
-                        value: temperatureBinding,
-                        in: 0...2,
-                        step: 0.1
-                    )
-                    if assistant.temperature != nil {
-                        Button {
-                            assistant.temperature = nil
-                            save()
-                        } label: {
-                            Image(systemName: "arrow.counterclockwise")
+                if resolvedModelConfiguration.supportsTemperature != false {
+                    LabeledContent(content: {
+                        Slider(
+                            value: temperatureBinding,
+                            in: 0...2,
+                            step: 0.1
+                        )
+                        if assistant.temperature != nil {
+                            Button {
+                                assistant.temperature = nil
+                                save()
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Clear default")
                         }
-                        .buttonStyle(.borderless)
-                        .help("Clear default")
-                    }
-                }, label: {
-                    Text("Temperature")
-                    Text("Controls randomness of responses.")
-                })
+                    }, label: {
+                        Text("Temperature")
+                        Text("Controls randomness of responses.")
+                    })
+                }
 
                 LabeledContent(content: {
                     TextField(
@@ -394,23 +398,20 @@ struct AssistantDetailSheet: View {
                 }, label: {
                     Text("Maximum Tokens")
                     Text("Max output length per response.")
+                    if let footnote = ReasoningEffortRow.maxTokensFootnote(
+                        effort: resolvedReasoningEffort,
+                        capability: resolvedModelConfiguration.thinking
+                    ) {
+                        Text(footnote)
+                    }
                 })
 
-                LabeledContent(content: {
-                    Picker("", selection: reasoningBinding) {
-                        Text("Default").tag(nil as String?)
-                        Divider()
-                        Text("None").tag("none" as String?)
-                        Text("Low").tag("low" as String?)
-                        Text("Medium").tag("medium" as String?)
-                        Text("High").tag("high" as String?)
-                        Text("Extra High").tag("xhigh" as String?)
-                    }
-                    .labelsHidden()
-                }, label: {
-                    Text("Reasoning")
-                    Text("Thinking depth for capable models.")
-                })
+                if !isLocalPlatform {
+                    ReasoningEffortRow(
+                        effort: reasoningBinding,
+                        capability: resolvedModelConfiguration.thinking
+                    )
+                }
 
                 LabeledContent(content: {
                     TextField(
@@ -635,6 +636,25 @@ struct AssistantDetailSheet: View {
     private var resolvedProfile: ProviderProfile? {
         guard let id = assistant.providerID else { return nil }
         return profiles.first { $0.id == id }
+    }
+
+    /// The resolved model's capabilities, from the bundled catalog.
+    private var resolvedModelConfiguration: InferenceKit.ModelConfiguration {
+        guard let profile = resolvedProfile else { return .custom(assistant.modelIdentifier ?? "") }
+        let modelID = assistant.modelIdentifier ?? profile.defaultModel
+        return providerService.modelConfiguration(id: modelID, for: profile)
+    }
+
+    /// Whether the assistant resolves to an on-device platform, which has
+    /// no reasoning support.
+    private var isLocalPlatform: Bool {
+        resolvedProfile?.platform.isLocal ?? false
+    }
+
+    /// The effort a session from this assistant will send: the assistant
+    /// override or the provider default.
+    private var resolvedReasoningEffort: String? {
+        assistant.reasoningEffort ?? resolvedProfile?.reasoningEffort
     }
 
     private var defaultBinding: Binding<Bool> {

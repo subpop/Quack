@@ -170,7 +170,7 @@ public final class MLXModelService: MLXModelProviding {
     ///
     /// This is a lightweight, static method suitable for use from contexts
     /// that don't have access to an `MLXModelService` instance (e.g.
-    /// `ProviderPlatform.knownModels`). It only scans directory names and
+    /// `ProviderPlatform.knownModels(for:)`). It only scans directory names and
     /// checks for `config.json` existence — it does not calculate sizes.
     public static func downloadedModelIDs() -> [String] {
         mlxDownloadedModelIDsFromDisk()

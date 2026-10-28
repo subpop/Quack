@@ -14,6 +14,7 @@
 
 import Foundation
 import SwiftUI
+import InferenceKit
 
 // MARK: - Protocol
 
@@ -29,6 +30,11 @@ public protocol ProviderServiceProtocol: AnyObject, Observable {
 
     /// Resolve the effective model identifier for a chat session.
     func resolvedModel(for session: ChatSession, profiles: [ProviderProfile]) -> String
+
+    /// Resolve the InferenceKit model configuration for a model id under a
+    /// profile, from the bundled catalog. A nil profile or unknown id
+    /// yields a custom configuration with unknown capabilities.
+    func modelConfiguration(id: String, for profile: ProviderProfile?) -> ModelConfiguration
 
     /// Fallback profile when the session has no provider set.
     func fallbackProfile(from profiles: [ProviderProfile]) -> ProviderProfile?
@@ -59,6 +65,7 @@ private final class PlaceholderProviderService: ProviderServiceProtocol {
 
     func resolvedProfile(for session: ChatSession, profiles: [ProviderProfile]) -> ProviderProfile? { nil }
     func resolvedModel(for session: ChatSession, profiles: [ProviderProfile]) -> String { "unknown" }
+    func modelConfiguration(id: String, for profile: ProviderProfile?) -> ModelConfiguration { .custom(id) }
     func fallbackProfile(from profiles: [ProviderProfile]) -> ProviderProfile? { nil }
     func invalidateCache() {}
 }

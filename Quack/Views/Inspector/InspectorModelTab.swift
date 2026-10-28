@@ -14,6 +14,7 @@
 
 import SwiftUI
 import SwiftData
+import InferenceKit
 
 /// Displays model selection (provider and model pickers) and inference parameters
 /// (temperature, max tokens, reasoning effort, max tool rounds).
@@ -64,26 +65,28 @@ struct InspectorModelTab: View {
     private var parametersSection: some View {
         Section("Parameters") {
             // Temperature
-            LabeledContent(content: {
-                Slider(
-                    value: temperatureBinding,
-                    in: 0...2,
-                    step: 0.1
-                )
-                if session.temperature != nil {
-                    Button {
-                        session.temperature = nil
-                        save()
-                    } label: {
-                        Image(systemName: "arrow.counterclockwise")
+            if resolvedModelConfiguration.supportsTemperature != false {
+                LabeledContent(content: {
+                    Slider(
+                        value: temperatureBinding,
+                        in: 0...2,
+                        step: 0.1
+                    )
+                    if session.temperature != nil {
+                        Button {
+                            session.temperature = nil
+                            save()
+                        } label: {
+                            Image(systemName: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Reset to default")
                     }
-                    .buttonStyle(.borderless)
-                    .help("Reset to default")
-                }
-            }, label: {
-                Text("Temperature")
-                Text("Controls randomness of responses.")
-            })
+                }, label: {
+                    Text("Temperature")
+                    Text("Controls randomness of responses.")
+                })
+            }
 
             // Max Tokens
             LabeledContent(content: {
@@ -99,24 +102,21 @@ struct InspectorModelTab: View {
             }, label: {
                 Text("Maximum Tokens")
                 Text("Max output length per response.")
+                if let footnote = ReasoningEffortRow.maxTokensFootnote(
+                    effort: resolvedReasoningEffort,
+                    capability: resolvedModelConfiguration.thinking
+                ) {
+                    Text(footnote)
+                }
             })
 
             // Reasoning Effort
-            LabeledContent(content: {
-                Picker("", selection: reasoningBinding) {
-                    Text("Default").tag(nil as String?)
-                    Divider()
-                    Text("None").tag("none" as String?)
-                    Text("Low").tag("low" as String?)
-                    Text("Medium").tag("medium" as String?)
-                    Text("High").tag("high" as String?)
-                    Text("Extra High").tag("xhigh" as String?)
-                }
-                .labelsHidden()
-            }, label: {
-                Text("Reasoning")
-                Text("Thinking depth for capable models.")
-            })
+            if !isLocalPlatform {
+                ReasoningEffortRow(
+                    effort: reasoningBinding,
+                    capability: resolvedModelConfiguration.thinking
+                )
+            }
 
             // Max Tool Rounds
             LabeledContent(content: {
@@ -138,10 +138,32 @@ struct InspectorModelTab: View {
 
     // MARK: - Bindings
 
+    /// The resolved model's capabilities, from the bundled catalog.
+    private var resolvedModelConfiguration: InferenceKit.ModelConfiguration {
+        let profile = providerService.resolvedProfile(for: session, profiles: profiles)
+        let modelID = session.modelIdentifier ?? profile?.defaultModel ?? ""
+        return providerService.modelConfiguration(id: modelID, for: profile)
+    }
+
+    /// Whether the session resolves to an on-device platform, which has no
+    /// reasoning support.
+    private var isLocalPlatform: Bool {
+        providerService.resolvedProfile(for: session, profiles: profiles)?.platform.isLocal ?? false
+    }
+
+    /// The effort the session will send: the session override or the
+    /// provider default.
+    private var resolvedReasoningEffort: String? {
+        let profile = providerService.resolvedProfile(for: session, profiles: profiles)
+        return session.reasoningEffort ?? profile?.reasoningEffort
+    }
+
     private var effectiveMaxTokensPlaceholder: String {
         let profile = providerService.resolvedProfile(for: session, profiles: profiles)
-        let tokens = profile?.maxTokens ?? 4096
-        return tokens.formatted()
+        if let tokens = profile?.maxTokens, tokens > 0 {
+            return tokens.formatted()
+        }
+        return (profile?.platform.defaultMaxTokens ?? 4_096).formatted()
     }
 
     private var providerBinding: Binding<UUID?> {

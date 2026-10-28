@@ -14,6 +14,7 @@
 
 import SwiftUI
 import SwiftData
+import InferenceKit
 
 // MARK: - Provider Detail Sheet
 
@@ -215,19 +216,18 @@ struct ProviderDetailSheet: View {
                     profile: profile
                 )
 
-                Picker("Reasoning Effort", selection: Binding(
-                    get: { profile.reasoningEffort },
-                    set: { newValue in
-                        profile.reasoningEffort = newValue
-                        save()
-                        providerService.invalidateCache()
-                    }
-                )) {
-                    Text("None").tag(nil as String?)
-                    Text("Low").tag("low" as String?)
-                    Text("Medium").tag("medium" as String?)
-                    Text("High").tag("high" as String?)
-                    Text("Extra High").tag("xhigh" as String?)
+                if !profile.platform.isLocal {
+                    ReasoningEffortRow(
+                        effort: Binding(
+                            get: { profile.reasoningEffort },
+                            set: { newValue in
+                                profile.reasoningEffort = newValue
+                                save()
+                                providerService.invalidateCache()
+                            }
+                        ),
+                        capability: providerService.modelConfiguration(id: profile.defaultModel, for: profile).thinking
+                    )
                 }
             }
 
@@ -237,7 +237,7 @@ struct ProviderDetailSheet: View {
                     TextField("",
                               value: $profile.maxTokens,
                               format: .number,
-                              prompt: Text("4096"))
+                              prompt: Text(profile.platform.defaultMaxTokens.formatted()))
                     .frame(width: 100)
                     .multilineTextAlignment(.trailing)
                     .onChange(of: profile.maxTokens) {
@@ -247,6 +247,12 @@ struct ProviderDetailSheet: View {
                 }, label: {
                     Text("Maximum Tokens")
                     Text("The maximum number of tokens the model can generate in a single response before it stops producing output.")
+                    if let footnote = ReasoningEffortRow.maxTokensFootnote(
+                        effort: profile.reasoningEffort,
+                        capability: providerService.modelConfiguration(id: profile.defaultModel, for: profile).thinking
+                    ) {
+                        Text(footnote)
+                    }
                 })
 
                 LabeledContent(content: {
@@ -289,7 +295,7 @@ struct ProviderDetailSheet: View {
                 })
 
                 LabeledContent(content: {
-                    TextField("", value: $profile.retryBaseDelay, format: .number, prompt: Text("30"))
+                    TextField("", value: $profile.retryBaseDelay, format: .number, prompt: Text("1"))
                         .frame(width: 80)
                         .multilineTextAlignment(.trailing)
                         .onChange(of: profile.retryBaseDelay) { save() }

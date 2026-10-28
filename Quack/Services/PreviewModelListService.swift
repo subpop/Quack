@@ -22,7 +22,7 @@ import Observation
 @MainActor
 final class PreviewModelListService: ModelListServiceProtocol {
     func isLoading(for profile: ProviderProfile) -> Bool { false }
-    func models(for profile: ProviderProfile) -> [String] { profile.platform.knownModels }
+    func models(for profile: ProviderProfile) -> [String] { profile.platform.knownModels(for: profile) }
     func fetchModels(for profile: ProviderProfile) async {}
     func invalidate(for profile: ProviderProfile) {}
     func invalidateAll() {}

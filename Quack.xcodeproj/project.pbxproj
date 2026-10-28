@@ -27,9 +27,6 @@
 		};
 /* End PBXContainerItemProxy section */
 
-/* Begin PBXCopyFilesBuildPhase section */
-/* End PBXCopyFilesBuildPhase section */
-
 /* Begin PBXFileReference section */
 		3B4165552F76954D007C292E /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		3B4165C42F76ACF6007C292E /* Quack-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Quack-Info.plist"; sourceTree = "<group>"; };
@@ -99,9 +96,6 @@
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
-
-/* Begin PBXHeadersBuildPhase section */
-/* End PBXHeadersBuildPhase section */
 
 /* Begin PBXNativeTarget section */
 		3B5852F22F9004380044E307 /* QuackTests */ = {
