@@ -93,7 +93,7 @@ public final class ProviderService: ProviderServiceProtocol {
         let model = modelConfiguration(id: modelID, for: profile)
 
         let apiKey: String?
-        if profile.requiresAPIKey {
+        if profile.platform.requiresAPIKey {
             apiKey = KeychainService.load(key: KeychainService.apiKeyKey(for: profile.id))
         } else {
             apiKey = nil

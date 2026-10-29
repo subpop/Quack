@@ -14,9 +14,18 @@
 - 🔗 Providers can define custom HTTP headers, sent with every request;
   use `{sessionID}` in a value to send the chat session ID, so gateways can
   track multi-turn conversations
-- 🔌 Added OpenCode Zen and OpenCode Go provider presets, which send the
-  `x-opencode-session` header the OpenCode Console gateway requires
+- 🔌 Added the OpenCode provider preset, which sends the
+  `x-opencode-session` header the OpenCode Console gateway requires; Go
+  subscribers can point the preset's base URL at the Go gateway
 - 💥 Removed the Together provider preset
+- ✂️ Presets are now quick-fill templates over plain custom providers —
+  OpenAI, Anthropic, Mistral, OpenCode, Ollama, and a blank Custom tile;
+  the Google Gemini, OpenRouter, and Groq presets are removed (Gemini
+  remains available by configuring the generateContent protocol by hand)
+- 🔑 A provider's API-key requirement is now derived from its wire
+  protocol instead of a stored flag, so it always matches the selected
+  protocol; schema V12 migrates stored profiles in place, preserving
+  keys, headers, and settings
 - 🧠 Reasoning effort now maps to each model's supported thinking
   configuration (effort levels or token budgets)
 - 🧠 Reasoning pickers offer only the effort levels each model supports,

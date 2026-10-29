@@ -85,7 +85,7 @@ public final class ModelListService: ModelListServiceProtocol {
             guard let urlString = profile.baseURL else { return nil }
             return URL(string: urlString)
         }()
-        let apiKey: String? = profile.requiresAPIKey
+        let apiKey: String? = profile.platform.requiresAPIKey
             ? KeychainService.load(key: KeychainService.apiKeyKey(for: profile.id))
             : nil
 

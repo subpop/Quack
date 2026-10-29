@@ -45,7 +45,6 @@ public final class ProviderProfile {
     // MARK: - Connection
 
     public var baseURL: String?
-    public var requiresAPIKey: Bool
 
     /// Custom HTTP headers, JSON-encoded name-value pairs. Sent with every
     /// request to this provider.
@@ -175,7 +174,6 @@ public final class ProviderProfile {
         isEnabled: Bool = true,
         sortOrder: Int = 0,
         baseURL: String? = nil,
-        requiresAPIKey: Bool = true,
         customHeaders: [String: String] = [:],
         defaultModel: String = "",
         maxTokens: Int = 4096,
@@ -196,7 +194,6 @@ public final class ProviderProfile {
         self.isEnabled = isEnabled
         self.sortOrder = sortOrder
         self.baseURL = baseURL
-        self.requiresAPIKey = requiresAPIKey
         self.customHeadersJSON = Self.encodeCustomHeaders(customHeaders)
         self.defaultModel = defaultModel
         self.maxTokens = maxTokens
@@ -231,7 +228,6 @@ public final class ProviderProfile {
                 platform: .foundationModels,
                 isEnabled: true,
                 sortOrder: 3,
-                requiresAPIKey: false,
                 defaultModel: "on-device",
                 maxTokens: 4096,
                 contextWindowSize: 4096
@@ -247,7 +243,6 @@ public final class ProviderProfile {
                 platform: .openAIChatCompletions,
                 sortOrder: 0,
                 baseURL: "https://api.openai.com/v1",
-                requiresAPIKey: true,
                 defaultModel: "gpt-4o",
                 maxTokens: 16384,
                 contextWindowSize: 128_000
@@ -257,7 +252,6 @@ public final class ProviderProfile {
                 platform: .anthropicMessages,
                 sortOrder: 1,
                 baseURL: "https://api.anthropic.com/v1",
-                requiresAPIKey: true,
                 defaultModel: "claude-sonnet-4-20250514",
                 maxTokens: 40_000,
                 contextWindowSize: 200_000
@@ -267,7 +261,6 @@ public final class ProviderProfile {
                 platform: .ollama,
                 sortOrder: 2,
                 baseURL: "http://localhost:11434",
-                requiresAPIKey: false,
                 defaultModel: "llama3.2",
                 maxTokens: 4096
             ),
@@ -276,7 +269,6 @@ public final class ProviderProfile {
                 platform: .foundationModels,
                 isEnabled: true,
                 sortOrder: 3,
-                requiresAPIKey: false,
                 defaultModel: "on-device",
                 maxTokens: 4096,
                 contextWindowSize: 4096
@@ -285,7 +277,6 @@ public final class ProviderProfile {
                 name: "Google AI",
                 platform: .geminiGenerateContent,
                 sortOrder: 4,
-                requiresAPIKey: true,
                 defaultModel: "gemini-2.5-flash",
                 maxTokens: 40_000,
                 contextWindowSize: 1_048_576

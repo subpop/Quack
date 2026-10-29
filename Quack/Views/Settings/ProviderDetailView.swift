@@ -120,7 +120,7 @@ struct ProviderDetailSheet: View {
             }
 
             // MARK: - Connection
-            if profile.requiresAPIKey || profile.platform.requiresBaseURL {
+            if profile.platform.requiresAPIKey || profile.platform.requiresBaseURL {
                 Section {
                     if profile.platform.requiresBaseURL {
                         TextField(
@@ -139,7 +139,7 @@ struct ProviderDetailSheet: View {
                         }
                     }
 
-                    if profile.requiresAPIKey {
+                    if profile.platform.requiresAPIKey {
                         LabeledContent("API Key") {
                             HStack {
                                 if showAPIKey {

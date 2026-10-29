@@ -257,16 +257,12 @@ private struct AddProviderSheet: View {
 
     private var presetColor: Color {
         switch selectedPreset {
-        case .ollama:     .gray
-        case .openAI:     .green
-        case .anthropic:  .orange
-        case .gemini:     .blue
-        case .openRouter: .purple
-        case .groq:       .indigo
-        case .opencodeZen: .cyan
-        case .opencodeGo:  .indigo
-        case .mistral:    .orange
-        case .custom:     .secondary
+        case .openAI:    .green
+        case .anthropic: .orange
+        case .mistral:   .orange
+        case .opencode:  .cyan
+        case .ollama:    .gray
+        case .custom:    .secondary
         }
     }
 

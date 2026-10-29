@@ -9,7 +9,6 @@ struct ProviderProfileTests {
         #expect(profile.platform == .openAIChatCompletions)
         #expect(profile.isEnabled == true)
         #expect(profile.sortOrder == 0)
-        #expect(profile.requiresAPIKey == true)
         #expect(profile.defaultModel == "")
         #expect(profile.maxTokens == 4096)
         #expect(profile.cachingEnabled == false)
