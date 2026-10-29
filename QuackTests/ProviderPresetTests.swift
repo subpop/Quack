@@ -20,19 +20,19 @@ struct ProviderPresetTests {
     }
 
     @Test func platforms() {
-        #expect(ProviderPreset.ollama.platform == .openAICompatible)
-        #expect(ProviderPreset.openAI.platform == .openAICompatible)
-        #expect(ProviderPreset.anthropic.platform == .anthropic)
-        #expect(ProviderPreset.gemini.platform == .gemini)
-        #expect(ProviderPreset.openRouter.platform == .openAICompatible)
-        #expect(ProviderPreset.groq.platform == .openAICompatible)
-        #expect(ProviderPreset.together.platform == .openAICompatible)
-        #expect(ProviderPreset.mistral.platform == .openAICompatible)
-        #expect(ProviderPreset.custom.platform == .openAICompatible)
+        #expect(ProviderPreset.ollama.platform == .ollama)
+        #expect(ProviderPreset.openAI.platform == .openAIChatCompletions)
+        #expect(ProviderPreset.anthropic.platform == .anthropicMessages)
+        #expect(ProviderPreset.gemini.platform == .geminiGenerateContent)
+        #expect(ProviderPreset.openRouter.platform == .openAIChatCompletions)
+        #expect(ProviderPreset.groq.platform == .openAIChatCompletions)
+        #expect(ProviderPreset.together.platform == .openAIChatCompletions)
+        #expect(ProviderPreset.mistral.platform == .openAIChatCompletions)
+        #expect(ProviderPreset.custom.platform == .openAIChatCompletions)
     }
 
     @Test func baseURLs() {
-        #expect(ProviderPreset.ollama.baseURL == "http://localhost:11434/v1")
+        #expect(ProviderPreset.ollama.baseURL == "http://localhost:11434")
         #expect(ProviderPreset.openAI.baseURL == "https://api.openai.com/v1")
         #expect(ProviderPreset.anthropic.baseURL == "https://api.anthropic.com/v1")
         #expect(ProviderPreset.gemini.baseURL == nil)
@@ -101,7 +101,7 @@ struct ProviderPresetTests {
     @Test func makeProfileCopiesValues() {
         let profile = ProviderPreset.openAI.makeProfile(sortOrder: 5)
         #expect(profile.name == "OpenAI")
-        #expect(profile.platform == .openAICompatible)
+        #expect(profile.platform == .openAIChatCompletions)
         #expect(profile.sortOrder == 5)
         #expect(profile.baseURL == "https://api.openai.com/v1")
         #expect(profile.requiresAPIKey == true)
@@ -119,7 +119,7 @@ struct ProviderPresetTests {
     @Test func makeProfileAnthropicCaching() {
         let profile = ProviderPreset.anthropic.makeProfile(sortOrder: 1)
         #expect(profile.cachingEnabled == true)
-        #expect(profile.platform == .anthropic)
+        #expect(profile.platform == .anthropicMessages)
     }
 
     @Test func contextWindowSizes() {

@@ -4,9 +4,9 @@ import Foundation
 
 struct ProviderProfileTests {
     @Test func initDefaults() {
-        let profile = ProviderProfile(name: "Test", platform: .openAICompatible)
+        let profile = ProviderProfile(name: "Test", platform: .openAIChatCompletions)
         #expect(profile.name == "Test")
-        #expect(profile.platform == .openAICompatible)
+        #expect(profile.platform == .openAIChatCompletions)
         #expect(profile.isEnabled == true)
         #expect(profile.sortOrder == 0)
         #expect(profile.requiresAPIKey == true)
@@ -19,9 +19,9 @@ struct ProviderProfileTests {
     }
 
     @Test func platformSetterUpdatesIcon() {
-        let profile = ProviderProfile(name: "Test", platform: .openAICompatible)
-        profile.platform = .anthropic
-        #expect(profile.kindRaw == "anthropic")
+        let profile = ProviderProfile(name: "Test", platform: .openAIChatCompletions)
+        profile.platform = .anthropicMessages
+        #expect(profile.kindRaw == "anthropic_messages")
         #expect(profile.iconName == "anthropic")
         #expect(profile.iconIsCustom == true)
         #expect(profile.iconColorName == "orange")
@@ -37,14 +37,14 @@ struct ProviderProfileTests {
         let profiles = ProviderProfile.previewProfiles()
         #expect(profiles.count >= 5)
         let platforms = Set(profiles.map(\.platform))
-        #expect(platforms.contains(.openAICompatible))
-        #expect(platforms.contains(.anthropic))
+        #expect(platforms.contains(.openAIChatCompletions))
+        #expect(platforms.contains(.anthropicMessages))
         #expect(platforms.contains(.foundationModels))
     }
 
     @Test func iconColor() {
         let profile = ProviderProfile(
-            name: "Test", platform: .openAICompatible,
+            name: "Test", platform: .openAIChatCompletions,
             iconName: "openai", iconIsCustom: true, iconColorName: "green"
         )
         _ = profile.iconColor

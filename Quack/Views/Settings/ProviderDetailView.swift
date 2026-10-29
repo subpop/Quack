@@ -86,7 +86,7 @@ struct ProviderDetailSheet: View {
                 TextField("Name", text: $profile.name, prompt: Text("Provider name"))
                     .onChange(of: profile.name) { save() }
 
-                Picker("Platform", selection: Binding(
+                Picker("Protocol", selection: Binding(
                     get: { profile.platform },
                     set: { newValue in
                         profile.platform = newValue
@@ -120,7 +120,7 @@ struct ProviderDetailSheet: View {
             }
 
             // MARK: - Connection
-            if profile.requiresAPIKey || profile.platform.requiresBaseURL || isVertexProvider {
+            if profile.requiresAPIKey || profile.platform.requiresBaseURL {
                 Section {
                     if profile.platform.requiresBaseURL {
                         TextField(
@@ -134,38 +134,6 @@ struct ProviderDetailSheet: View {
                         }
                         .font(.system(.body, design: .monospaced))
                         .onChange(of: profile.baseURL) {
-                            save()
-                            providerService.invalidateCache()
-                        }
-                    }
-
-                    if isVertexProvider {
-                        TextField(
-                            text: Binding(
-                                get: { profile.projectID ?? "" },
-                                set: { profile.projectID = $0.isEmpty ? nil : $0 }
-                            ),
-                            prompt: Text("my-gcp-project")
-                        ) {
-                            Text("Project ID").font(.body)
-                        }
-                        .font(.system(.body, design: .monospaced))
-                        .onChange(of: profile.projectID) {
-                            save()
-                            providerService.invalidateCache()
-                        }
-
-                        TextField(
-                            text: Binding(
-                                get: { profile.location ?? "" },
-                                set: { profile.location = $0.isEmpty ? nil : $0 }
-                            ),
-                            prompt: Text("us-central1")
-                        ) {
-                            Text("Location").font(.body)
-                        }
-                        .font(.system(.body, design: .monospaced))
-                        .onChange(of: profile.location) {
                             save()
                             providerService.invalidateCache()
                         }
@@ -337,10 +305,6 @@ struct ProviderDetailSheet: View {
     }
 
     // MARK: - Helpers
-
-    private var isVertexProvider: Bool {
-        profile.platform == .vertexGemini
-    }
 
     @ViewBuilder
     private var providerIcon: some View {

@@ -47,11 +47,6 @@ public final class ProviderProfile {
     public var baseURL: String?
     public var requiresAPIKey: Bool
 
-    // MARK: - Vertex AI
-
-    public var projectID: String?
-    public var location: String?
-
     // MARK: - Model Defaults
 
     public var defaultModel: String
@@ -82,7 +77,7 @@ public final class ProviderProfile {
     // MARK: - Computed Properties
 
     public var platform: ProviderPlatform {
-        get { ProviderPlatform(rawValue: kindRaw) ?? .openAICompatible }
+        get { ProviderPlatform(rawValue: kindRaw) ?? .openAIChatCompletions }
         set {
             kindRaw = newValue.rawValue
             // Keep the icon in sync with the platform when it changes.
@@ -93,16 +88,16 @@ public final class ProviderProfile {
     /// Update the stored icon fields to match the given platform's defaults.
     private func applyDefaultIcon(for platform: ProviderPlatform) {
         switch platform {
-        case .openAICompatible:
+        case .openAIChatCompletions, .openAIResponses:
             iconName = "openai"; iconIsCustom = true; iconColorName = "green"
-        case .anthropic:
+        case .anthropicMessages:
             iconName = "anthropic"; iconIsCustom = true; iconColorName = "orange"
+        case .ollama:
+            iconName = "ollama"; iconIsCustom = true; iconColorName = "gray"
         case .foundationModels:
             iconName = "apple.intelligence"; iconIsCustom = false; iconColorName = "blue"
-        case .gemini:
+        case .geminiGenerateContent:
             iconName = "gemini"; iconIsCustom = true; iconColorName = "blue"
-        case .vertexGemini:
-            iconName = "cloud"; iconIsCustom = false; iconColorName = "indigo"
         case .mlx:
             iconName = "cpu"; iconIsCustom = false; iconColorName = "teal"
         }
@@ -149,8 +144,6 @@ public final class ProviderProfile {
         retryMaxAttempts: Int = 3,
         retryBaseDelay: Double = 1.0,
         retryMaxDelay: Double = 30.0,
-        projectID: String? = nil,
-        location: String? = nil,
         iconName: String? = nil,
         iconIsCustom: Bool? = nil,
         iconColorName: String? = nil,
@@ -171,8 +164,6 @@ public final class ProviderProfile {
         self.retryMaxAttempts = retryMaxAttempts
         self.retryBaseDelay = retryBaseDelay
         self.retryMaxDelay = retryMaxDelay
-        self.projectID = projectID
-        self.location = location
         self.modelsDevProviderID = modelsDevProviderID
         // Use provided icon values, or derive defaults from the platform.
         if let iconName, let iconIsCustom, let iconColorName {
@@ -211,7 +202,7 @@ public final class ProviderProfile {
         [
             ProviderProfile(
                 name: "OpenAI",
-                platform: .openAICompatible,
+                platform: .openAIChatCompletions,
                 sortOrder: 0,
                 baseURL: "https://api.openai.com/v1",
                 requiresAPIKey: true,
@@ -221,7 +212,7 @@ public final class ProviderProfile {
             ),
             ProviderProfile(
                 name: "Anthropic",
-                platform: .anthropic,
+                platform: .anthropicMessages,
                 sortOrder: 1,
                 baseURL: "https://api.anthropic.com/v1",
                 requiresAPIKey: true,
@@ -231,15 +222,12 @@ public final class ProviderProfile {
             ),
             ProviderProfile(
                 name: "Ollama",
-                platform: .openAICompatible,
+                platform: .ollama,
                 sortOrder: 2,
-                baseURL: "http://localhost:11434/v1",
+                baseURL: "http://localhost:11434",
                 requiresAPIKey: false,
                 defaultModel: "llama3.2",
-                maxTokens: 4096,
-                iconName: "ollama",
-                iconIsCustom: true,
-                iconColorName: "gray"
+                maxTokens: 4096
             ),
             ProviderProfile(
                 name: "Apple Intelligence",
@@ -253,23 +241,12 @@ public final class ProviderProfile {
             ),
             ProviderProfile(
                 name: "Google AI",
-                platform: .gemini,
+                platform: .geminiGenerateContent,
                 sortOrder: 4,
                 requiresAPIKey: true,
                 defaultModel: "gemini-2.5-flash",
                 maxTokens: 40_000,
                 contextWindowSize: 1_048_576
-            ),
-            ProviderProfile(
-                name: "Vertex AI (Gemini)",
-                platform: .vertexGemini,
-                sortOrder: 5,
-                requiresAPIKey: false,
-                defaultModel: "gemini-2.5-flash",
-                maxTokens: 40_000,
-                contextWindowSize: 1_048_576,
-                projectID: "my-project",
-                location: "us-central1"
             ),
         ]
     }

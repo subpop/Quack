@@ -6,9 +6,9 @@ import InferenceKit
 struct ProviderServiceTests {
     @Test @MainActor func fallbackProfileReturnsFirstEnabled() {
         let service = ProviderService()
-        let p1 = ProviderProfile(name: "Disabled", platform: .openAICompatible)
+        let p1 = ProviderProfile(name: "Disabled", platform: .openAIChatCompletions)
         p1.isEnabled = false
-        let p2 = ProviderProfile(name: "Enabled", platform: .anthropic)
+        let p2 = ProviderProfile(name: "Enabled", platform: .anthropicMessages)
         p2.isEnabled = true
 
         let result = service.fallbackProfile(from: [p1, p2])
@@ -17,9 +17,9 @@ struct ProviderServiceTests {
 
     @Test @MainActor func fallbackProfileReturnsFirstWhenNoneEnabled() {
         let service = ProviderService()
-        let p1 = ProviderProfile(name: "Disabled1", platform: .openAICompatible)
+        let p1 = ProviderProfile(name: "Disabled1", platform: .openAIChatCompletions)
         p1.isEnabled = false
-        let p2 = ProviderProfile(name: "Disabled2", platform: .anthropic)
+        let p2 = ProviderProfile(name: "Disabled2", platform: .anthropicMessages)
         p2.isEnabled = false
 
         let result = service.fallbackProfile(from: [p1, p2])
@@ -43,7 +43,7 @@ struct ProviderServiceTests {
 
     @Test @MainActor func resolvedModelFallsBackToProfile() {
         let service = ProviderService()
-        let profile = ProviderProfile(name: "OpenAI", platform: .openAICompatible, defaultModel: "gpt-4o")
+        let profile = ProviderProfile(name: "OpenAI", platform: .openAIChatCompletions, defaultModel: "gpt-4o")
         let session = ChatSession()
         session.providerID = profile.id
 
@@ -60,7 +60,7 @@ struct ProviderServiceTests {
 
     @Test @MainActor func resolvedProfileFromSession() {
         let service = ProviderService()
-        let profile = ProviderProfile(name: "Anthropic", platform: .anthropic)
+        let profile = ProviderProfile(name: "Anthropic", platform: .anthropicMessages)
         let session = ChatSession()
         session.providerID = profile.id
 
@@ -70,7 +70,7 @@ struct ProviderServiceTests {
 
     @Test @MainActor func resolvedProfileFallsBack() {
         let service = ProviderService()
-        let profile = ProviderProfile(name: "Default", platform: .openAICompatible)
+        let profile = ProviderProfile(name: "Default", platform: .openAIChatCompletions)
         let session = ChatSession()
 
         let resolved = service.resolvedProfile(for: session, profiles: [profile])
@@ -96,7 +96,7 @@ struct ProviderServiceTests {
         effort: String?,
         model: ModelConfiguration
     ) -> GenerationOptions {
-        let profile = ProviderProfile(name: "Test", platform: .anthropic)
+        let profile = ProviderProfile(name: "Test", platform: .anthropicMessages)
         let session = ChatSession()
         session.reasoningEffort = effort
         return ProviderService().makeGenerationOptions(for: session, profile: profile, model: model)
@@ -168,7 +168,7 @@ struct ProviderServiceTests {
 
     @Test @MainActor func modelConfigurationResolvesCatalogEntries() {
         let service = ProviderService()
-        let profile = ProviderProfile(name: "Anthropic", platform: .anthropic)
+        let profile = ProviderProfile(name: "Anthropic", platform: .anthropicMessages)
         let model = service.modelConfiguration(id: "claude-sonnet-4-5", for: profile)
         #expect(model.displayName == "Claude Sonnet 4.5")
         #expect(model.thinking?.budgetRange == 1_024...64_000)
@@ -176,7 +176,7 @@ struct ProviderServiceTests {
 
     @Test @MainActor func modelConfigurationFallsBackToCustom() {
         let service = ProviderService()
-        let profile = ProviderProfile(name: "Anthropic", platform: .anthropic)
+        let profile = ProviderProfile(name: "Anthropic", platform: .anthropicMessages)
         let model = service.modelConfiguration(id: "mystery-model", for: profile)
         #expect(model.id == "mystery-model")
         #expect(model.thinking == nil)
@@ -191,7 +191,7 @@ struct ProviderServiceTests {
 
     @Test @MainActor func modelConfigurationPrefersModelsDevProviderID() {
         let service = ProviderService()
-        let profile = ProviderProfile(name: "Gateway", platform: .openAICompatible)
+        let profile = ProviderProfile(name: "Gateway", platform: .openAIChatCompletions)
         profile.modelsDevProviderID = "anthropic"
         let model = service.modelConfiguration(id: "claude-sonnet-4-5", for: profile)
         #expect(model.displayName == "Claude Sonnet 4.5")

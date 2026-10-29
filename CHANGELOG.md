@@ -5,7 +5,12 @@
 - 🏗️ Collapsed the QuackKit framework and QuackInterface package into the
   app target; Quack is now a single module with no embedded framework
 - 💥 Removed the Vertex AI (Claude) platform; stored profiles are deleted on
-  first launch. Use first-party Anthropic or Vertex AI (Gemini) instead
+  first launch. Use first-party Anthropic instead
+- 🔌 Provider types are now wire protocols: OpenAI Chat Completions, OpenAI
+  Responses, Anthropic Messages, Gemini generateContent, and Ollama's native
+  API, alongside Apple Intelligence and MLX
+- 💥 Removed the Vertex AI (Gemini) provider; provider profiles are reset on
+  first launch and the built-in Apple Intelligence profile is restored
 - 🧠 Reasoning effort now maps to each model's supported thinking
   configuration (effort levels or token budgets)
 - 🧠 Reasoning pickers offer only the effort levels each model supports,

@@ -15,16 +15,10 @@
 import Foundation
 import SwiftData
 import InferenceKit
-import os
 
 @Observable
 @MainActor
 public final class ProviderService: ProviderServiceProtocol {
-    private static let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "app.subpop.Quack",
-        category: "ProviderService"
-    )
-
     /// The MLX model service, injected at app startup.
     /// Used to load and cache on-device MLX models.
     public var mlxModelService: (any MLXModelProviding)?
@@ -68,7 +62,7 @@ public final class ProviderService: ProviderServiceProtocol {
 
         for providerID in profile.platform.catalogProviderIDs(for: profile) {
             if var config = ModelCatalog.bundled.model(id, providerID: providerID) {
-                if profile.platform == .openAICompatible {
+                if profile.platform == .openAIChatCompletions || profile.platform == .openAIResponses {
                     config.providerModelID = id
                 }
                 return config
@@ -105,18 +99,6 @@ public final class ProviderService: ProviderServiceProtocol {
             apiKey = nil
         }
 
-        // Vertex Gemini authenticates with an Application Default Credentials
-        // access token, fetched fresh for each send.
-        var vertexAccessToken: String?
-        if profile.platform == .vertexGemini {
-            do {
-                vertexAccessToken = try await GoogleAuthService().accessToken()
-            } catch {
-                Self.logger.error("Google ADC token fetch failed: \(error.localizedDescription)")
-                return nil
-            }
-        }
-
         // For MLX, resolve the pre-loaded container (type-erased to avoid
         // importing MLXLMCommon in this file).
         let mlxContainer: Any?
@@ -130,9 +112,6 @@ public final class ProviderService: ProviderServiceProtocol {
             model: model,
             baseURL: Self.resolveBaseURL(from: profile),
             apiKey: apiKey,
-            projectID: profile.projectID,
-            location: profile.location,
-            vertexAccessToken: vertexAccessToken,
             mlxContainer: mlxContainer
         ) else {
             return nil

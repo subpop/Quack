@@ -249,8 +249,7 @@ public final class ChatService: ChatServiceProtocol {
                 return
             }
 
-            // Build the client (async — resolves credentials and, for Vertex,
-            // fetches an access token; the MLX container is now cached)
+            // Build the client (resolves credentials; the MLX container is now cached)
             guard let client = await providerService.makeClient(
                 for: session,
                 profiles: profiles

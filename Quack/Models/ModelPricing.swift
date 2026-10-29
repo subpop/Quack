@@ -85,7 +85,7 @@ public final class ModelPricingService {
     /// 1. **Explicit provider ID** (`modelsDevProviderID` from the profile's preset) --
     ///    gives accurate per-provider pricing for OpenAI-compatible services like Groq or Together.
     /// 2. **Platform-based provider IDs** (`ProviderPlatform.modelsDevProviderIDs`) --
-    ///    catches Vertex AI and other platform-specific mappings.
+    ///    catches other platform-specific mappings.
     /// 3. **nil** -- returned when no pricing data is available.
     ///
     /// For Apple Intelligence (on-device), returns zero cost without consulting the catalog.
@@ -183,15 +183,15 @@ extension ProviderPlatform {
     /// Platform-level fallback provider IDs for pricing lookups.
     ///
     /// These are only consulted when the profile's `modelsDevProviderID` is nil or
-    /// doesn't yield a match. `openAICompatible` returns an empty array because the
-    /// platform alone is ambiguous -- the specific provider (OpenAI, Groq, Together,
-    /// Ollama, etc.) must come from `ProviderProfile.modelsDevProviderID`.
+    /// doesn't yield a match. The OpenAI wire protocols return an empty array because
+    /// the protocol alone is ambiguous -- the specific provider (OpenAI, Groq, Together,
+    /// etc.) must come from `ProviderProfile.modelsDevProviderID`.
     public var modelsDevProviderIDs: [String] {
         switch self {
-        case .openAICompatible: []
-        case .anthropic: ["anthropic"]
-        case .gemini: ["google"]
-        case .vertexGemini: ["google-vertex", "google"]
+        case .openAIChatCompletions, .openAIResponses: []
+        case .anthropicMessages: ["anthropic"]
+        case .geminiGenerateContent: ["google"]
+        case .ollama: []
         case .foundationModels: []
         case .mlx: []
         }

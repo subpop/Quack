@@ -1661,13 +1661,14 @@ public enum QuackSchemaV8: VersionedSchema {
 
 }
 
-// MARK: - Schema V9 (Vertex Anthropic Removal)
+// MARK: - Schema V10 (Wire Protocol Provider Reset)
 
-/// V9 is schema-identical to V8. It exists to carry a data migration that
-/// deletes stored Vertex AI (Claude) provider profiles, whose platform was
-/// removed from `ProviderPlatform`.
-public enum QuackSchemaV9: VersionedSchema {
-    public nonisolated(unsafe) static var versionIdentifier: Schema.Version = .init(9, 0, 0)
+/// V10 drops the Vertex AI columns from `ProviderProfile` and carries a data
+/// migration that deletes all stored provider profiles. Their stored
+/// `kindRaw` values name the old platforms, which no longer map onto the
+/// wire-protocol `ProviderPlatform` cases.
+public enum QuackSchemaV10: VersionedSchema {
+    public nonisolated(unsafe) static var versionIdentifier: Schema.Version = .init(10, 0, 0)
 
     public static var models: [any PersistentModel.Type] {
         [
@@ -1770,9 +1771,6 @@ public enum QuackSchemaV9: VersionedSchema {
 
         public var baseURL: String?
         public var requiresAPIKey: Bool
-
-        public var projectID: String?
-        public var location: String?
 
         public var defaultModel: String
 
@@ -1898,7 +1896,7 @@ public enum QuackSchemaV9: VersionedSchema {
 /// 4. Add a migration stage (`.lightweight` or `.custom`) to `stages`.
 public enum QuackMigrationPlan: SchemaMigrationPlan {
     public static var schemas: [any VersionedSchema.Type] {
-        [QuackSchemaV1.self, QuackSchemaV2.self, QuackSchemaV3.self, QuackSchemaV4.self, QuackSchemaV5.self, QuackSchemaV6.self, QuackSchemaV7.self, QuackSchemaV8.self, QuackSchemaV9.self]
+        [QuackSchemaV1.self, QuackSchemaV2.self, QuackSchemaV3.self, QuackSchemaV4.self, QuackSchemaV5.self, QuackSchemaV6.self, QuackSchemaV7.self, QuackSchemaV8.self, QuackSchemaV10.self]
     }
 
     public static var stages: [MigrationStage] {
@@ -1917,15 +1915,16 @@ public enum QuackMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: QuackSchemaV6.self, toVersion: QuackSchemaV7.self),
             // V7 → V8: adds compaction fields to ChatMessageRecord.
             .lightweight(fromVersion: QuackSchemaV7.self, toVersion: QuackSchemaV8.self),
-            // V8 → V9: deletes stored Vertex AI (Claude) profiles; the platform
-            // no longer exists, and the raw-value fallback would mislabel them
-            // as OpenAI Compatible.
+            // V8 → V10: drops the Vertex AI columns and deletes all provider
+            // profiles, since their stored platform values no longer match
+            // the wire-protocol `ProviderPlatform` cases. The built-in profile
+            // is re-seeded on launch.
             .custom(
                 fromVersion: QuackSchemaV8.self,
-                toVersion: QuackSchemaV9.self,
+                toVersion: QuackSchemaV10.self,
                 willMigrate: { context in
                     let profiles = try context.fetch(FetchDescriptor<QuackSchemaV8.ProviderProfile>())
-                    for profile in profiles where profile.kindRaw == "vertex_anthropic" {
+                    for profile in profiles {
                         context.delete(profile)
                     }
                 },

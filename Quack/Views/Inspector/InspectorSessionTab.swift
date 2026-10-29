@@ -307,7 +307,7 @@ struct InspectorSessionTab: View {
 
         let profile = providerService.resolvedProfile(for: session, profiles: profiles)
         let model = providerService.resolvedModel(for: session, profiles: profiles)
-        let platform = profile?.platform ?? .openAICompatible
+        let platform = profile?.platform ?? .openAIChatCompletions
 
         let estimatedCost: Double?
         if inputTokens > 0 || outputTokens > 0,

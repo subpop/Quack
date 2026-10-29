@@ -18,25 +18,28 @@ import InferenceKit
 
 /// The API wire protocol used to communicate with a provider's backend.
 ///
-/// This enum represents the shape of the HTTP API and the connection details
-/// necessary to talk to a particular class of provider. Multiple providers
-/// can share the same platform (e.g., OpenAI, OpenRouter, Groq, Together,
-/// and Ollama are all `.openAICompatible`).
+/// Each case is a wire protocol that InferenceKit can speak, plus the
+/// on-device engines that run without a network endpoint. Multiple providers
+/// can share a protocol (e.g., OpenAI, OpenRouter, Groq, Together, and a
+/// custom proxy are all `.openAIChatCompletions`).
 public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Sendable {
-    /// OpenAI Chat Completions API (also used by OpenRouter, Groq, Together, Ollama, etc.)
-    case openAICompatible = "openai_compatible"
+    /// OpenAI Chat Completions API (`POST /chat/completions`)
+    case openAIChatCompletions = "openai_chat_completions"
+
+    /// OpenAI Responses API (`POST /responses`)
+    case openAIResponses = "openai_responses"
 
     /// Anthropic Messages API (Claude)
-    case anthropic = "anthropic"
+    case anthropicMessages = "anthropic_messages"
+
+    /// Google Gemini `generateContent` API
+    case geminiGenerateContent = "gemini_generate_content"
+
+    /// Ollama's native chat API (`POST /api/chat`)
+    case ollama = "ollama"
 
     /// Apple Foundation Models (on-device via FoundationModels framework)
     case foundationModels = "foundation_models"
-
-    /// Google Gemini API (AI Studio)
-    case gemini = "gemini"
-
-    /// Gemini models on Google Cloud Vertex AI
-    case vertexGemini = "vertex_gemini"
 
     /// MLX on-device inference via mlx-swift
     case mlx = "mlx"
@@ -47,11 +50,12 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
 
     public var displayName: String {
         switch self {
-        case .openAICompatible: "OpenAI Compatible"
-        case .anthropic: "Anthropic"
+        case .openAIChatCompletions: "OpenAI Chat Completions"
+        case .openAIResponses: "OpenAI Responses"
+        case .anthropicMessages: "Anthropic Messages"
+        case .geminiGenerateContent: "Gemini generateContent"
+        case .ollama: "Ollama"
         case .foundationModels: "Apple Intelligence"
-        case .gemini: "Gemini"
-        case .vertexGemini: "Vertex AI (Gemini)"
         case .mlx: "MLX (On-Device)"
         }
     }
@@ -59,11 +63,11 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     public var icon: Image {
         switch self {
         case .foundationModels: Image(systemName: "apple.intelligence")
-        case .openAICompatible: Image("openai")
-        case .gemini: Image("gemini")
-        case .anthropic: Image("anthropic")
+        case .openAIChatCompletions, .openAIResponses: Image("openai")
+        case .geminiGenerateContent: Image("gemini")
+        case .anthropicMessages: Image("anthropic")
+        case .ollama: Image("ollama")
         case .mlx: Image(systemName: "cpu")
-        default: Image(systemName: "cloud")
         }
     }
 
@@ -71,8 +75,8 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// Custom assets need explicit sizing via `.resizable()` to match SF Symbol scale.
     public var isCustomIcon: Bool {
         switch self {
-        case .openAICompatible, .gemini, .anthropic: true
-        default: false
+        case .openAIChatCompletions, .openAIResponses, .geminiGenerateContent, .anthropicMessages, .ollama: true
+        case .foundationModels, .mlx: false
         }
     }
 
@@ -82,30 +86,31 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// Whether this platform requires an API key by default.
     public var requiresAPIKey: Bool {
         switch self {
-        case .openAICompatible, .anthropic, .gemini: true
-        case .foundationModels, .vertexGemini, .mlx: false
+        case .openAIChatCompletions, .openAIResponses, .anthropicMessages, .geminiGenerateContent: true
+        case .ollama, .foundationModels, .mlx: false
         }
     }
 
     /// Whether this platform requires a base URL to be configured.
     public var requiresBaseURL: Bool {
         switch self {
-        case .openAICompatible, .anthropic: true
-        case .foundationModels, .gemini, .vertexGemini, .mlx: false
+        case .openAIChatCompletions, .openAIResponses, .anthropicMessages, .ollama: true
+        case .geminiGenerateContent, .foundationModels, .mlx: false
         }
     }
 
     /// The default base URL for newly created providers of this platform, if any.
     public var defaultBaseURL: String? {
         switch self {
-        case .anthropic: "https://api.anthropic.com/v1"
+        case .anthropicMessages: "https://api.anthropic.com/v1"
+        case .ollama: "http://localhost:11434"
         default: nil
         }
     }
 
     /// Whether this platform supports Anthropic-style prompt caching.
     public var supportsCaching: Bool {
-        self == .anthropic
+        self == .anthropicMessages
     }
 
     /// Whether this platform runs on-device. Local engines reject thinking
@@ -120,9 +125,10 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// Default maxTokens for this platform, sized to accommodate output after reasoning.
     public var defaultMaxTokens: Int {
         switch self {
-        case .anthropic: 40_000
-        case .gemini, .vertexGemini: 40_000
-        case .openAICompatible: 16_384
+        case .anthropicMessages: 40_000
+        case .geminiGenerateContent: 40_000
+        case .openAIChatCompletions, .openAIResponses: 16_384
+        case .ollama: 4_096
         case .foundationModels: 4_096
         case .mlx: 4_096
         }
@@ -151,20 +157,12 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// The InferenceKit provider configuration describing this platform's
     /// endpoint, wire format, and authentication. Returns `nil` for local
     /// platforms and when required connection details are missing.
-    ///
-    /// - Parameter vertexAccessToken: An Application Default Credentials
-    ///   access token, required by `.vertexGemini`. The caller fetches it
-    ///   (see `GoogleAuthService`); it stays fixed for the lifetime of the
-    ///   constructed engine.
     public func providerConfiguration(
         baseURL: URL?,
-        apiKey: String?,
-        projectID: String?,
-        location: String?,
-        vertexAccessToken: String?
+        apiKey: String?
     ) -> ProviderConfiguration? {
         switch self {
-        case .openAICompatible:
+        case .openAIChatCompletions, .openAIResponses:
             guard let baseURL else { return nil }
             let authentication: Authentication = if let apiKey, !apiKey.isEmpty {
                 .bearer(apiKey)
@@ -175,35 +173,24 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
                 id: "openai-compatible",
                 displayName: displayName,
                 baseURL: baseURL,
-                wireFormatID: .openAIChatCompletions,
+                wireFormatID: self == .openAIResponses ? .openAIResponses : .openAIChatCompletions,
                 authentication: authentication
             )
 
-        case .anthropic:
+        case .anthropicMessages:
             guard let apiKey, !apiKey.isEmpty else { return nil }
             if let baseURL {
                 return .anthropic(apiKey: apiKey, baseURL: baseURL)
             }
             return .anthropic(apiKey: apiKey)
 
-        case .gemini:
+        case .geminiGenerateContent:
             guard let apiKey, !apiKey.isEmpty else { return nil }
             return .gemini(apiKey: apiKey)
 
-        case .vertexGemini:
-            guard let projectID, !projectID.isEmpty,
-                  let location, !location.isEmpty,
-                  let vertexAccessToken, !vertexAccessToken.isEmpty else { return nil }
-            guard let url = URL(string: "https://\(location)-aiplatform.googleapis.com/v1/projects/\(projectID)/locations/\(location)/publishers/google") else {
-                return nil
-            }
-            return ProviderConfiguration(
-                id: "vertex-gemini",
-                displayName: displayName,
-                baseURL: url,
-                wireFormatID: .geminiGenerateContent,
-                authentication: .bearer(vertexAccessToken)
-            )
+        case .ollama:
+            guard let baseURL else { return nil }
+            return .ollama(baseURL: baseURL)
 
         case .foundationModels, .mlx:
             return nil
@@ -224,20 +211,13 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
         model: ModelConfiguration,
         baseURL: URL?,
         apiKey: String?,
-        projectID: String?,
-        location: String?,
-        vertexAccessToken: String?,
         mlxContainer: Any? = nil
     ) -> (any InferenceEngine)? {
         switch self {
-        case .openAICompatible, .anthropic, .gemini, .vertexGemini:
-            guard let provider = providerConfiguration(
-                baseURL: baseURL,
-                apiKey: apiKey,
-                projectID: projectID,
-                location: location,
-                vertexAccessToken: vertexAccessToken
-            ) else { return nil }
+        case .openAIChatCompletions, .openAIResponses, .anthropicMessages, .geminiGenerateContent, .ollama:
+            guard let provider = providerConfiguration(baseURL: baseURL, apiKey: apiKey) else {
+                return nil
+            }
             return RemoteEngine(provider: provider, model: model)
 
         case .foundationModels:
@@ -253,18 +233,18 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// most specific first.
     public func catalogProviderIDs(for profile: ProviderProfile) -> [String] {
         switch self {
-        case .anthropic:
+        case .anthropicMessages:
             return ["anthropic"]
-        case .gemini, .vertexGemini:
+        case .geminiGenerateContent:
             return ["google"]
-        case .openAICompatible:
+        case .openAIChatCompletions, .openAIResponses:
             var candidates: [String] = []
             if let modelsDevProviderID = profile.modelsDevProviderID, !modelsDevProviderID.isEmpty {
                 candidates.append(modelsDevProviderID)
             }
             candidates.append("openai")
             return candidates
-        case .foundationModels, .mlx:
+        case .ollama, .foundationModels, .mlx:
             return []
         }
     }

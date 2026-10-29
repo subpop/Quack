@@ -111,7 +111,7 @@ struct ChatSessionTests {
     @Test func initFromProfile() {
         let profile = ProviderProfile(
             name: "OpenAI",
-            platform: .openAICompatible,
+            platform: .openAIChatCompletions,
             defaultModel: "gpt-4o",
             maxTokens: 16384,
             reasoningEffort: "high"

@@ -71,12 +71,12 @@ public final class ModelListService: ModelListServiceProtocol {
         inFlight.insert(profile.id)
         defer { inFlight.remove(profile.id) }
 
-        // Local platforms and Vertex have no list-models endpoint to query;
+        // Local platforms have no list-models endpoint to query;
         // `models(for:)` keeps serving the known-models fallback.
         switch profile.platform {
-        case .openAICompatible, .anthropic, .gemini:
+        case .openAIChatCompletions, .openAIResponses, .anthropicMessages, .geminiGenerateContent, .ollama:
             break
-        case .foundationModels, .mlx, .vertexGemini:
+        case .foundationModels, .mlx:
             return
         }
 
@@ -91,10 +91,7 @@ public final class ModelListService: ModelListServiceProtocol {
 
         guard let provider = profile.platform.providerConfiguration(
             baseURL: baseURL,
-            apiKey: apiKey,
-            projectID: profile.projectID,
-            location: profile.location,
-            vertexAccessToken: nil
+            apiKey: apiKey
         ) else {
             return
         }

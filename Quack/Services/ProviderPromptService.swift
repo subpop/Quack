@@ -26,22 +26,22 @@ public enum ProviderPromptService {
     /// Returns the provider-specific default prompt for the given profile.
     ///
     /// Selection logic:
-    /// - `.anthropic` → ``anthropicPrompt``
-    /// - `.gemini`, `.vertexGemini` → ``geminiPrompt``
-    /// - `.openAICompatible` where `modelsDevProviderID == "openai"` → ``openAIPrompt``
+    /// - `.anthropicMessages` → ``anthropicPrompt``
+    /// - `.geminiGenerateContent` → ``geminiPrompt``
+    /// - `.openAIChatCompletions`, `.openAIResponses` where `modelsDevProviderID == "openai"` → ``openAIPrompt``
     /// - Everything else (Ollama, Groq, Together, MLX, Foundation Models, …) → ``defaultPrompt``
     public static func prompt(for profile: ProviderProfile) -> String {
         switch profile.platform {
-        case .anthropic:
+        case .anthropicMessages:
             return anthropicPrompt
-        case .gemini, .vertexGemini:
+        case .geminiGenerateContent:
             return geminiPrompt
-        case .openAICompatible:
+        case .openAIChatCompletions, .openAIResponses:
             if profile.modelsDevProviderID == "openai" {
                 return openAIPrompt
             }
             return defaultPrompt
-        case .foundationModels, .mlx:
+        case .ollama, .foundationModels, .mlx:
             return defaultPrompt
         }
     }

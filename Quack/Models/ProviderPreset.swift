@@ -107,21 +107,21 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
 
     public var platform: ProviderPlatform {
         switch self {
-        case .ollama:     .openAICompatible
-        case .openAI:     .openAICompatible
-        case .anthropic:  .anthropic
-        case .gemini:     .gemini
-        case .openRouter: .openAICompatible
-        case .groq:       .openAICompatible
-        case .together:   .openAICompatible
-        case .mistral:    .openAICompatible
-        case .custom:     .openAICompatible
+        case .ollama:     .ollama
+        case .openAI:     .openAIChatCompletions
+        case .anthropic:  .anthropicMessages
+        case .gemini:     .geminiGenerateContent
+        case .openRouter: .openAIChatCompletions
+        case .groq:       .openAIChatCompletions
+        case .together:   .openAIChatCompletions
+        case .mistral:    .openAIChatCompletions
+        case .custom:     .openAIChatCompletions
         }
     }
 
     public var baseURL: String? {
         switch self {
-        case .ollama:     "http://localhost:11434/v1"
+        case .ollama:     "http://localhost:11434"
         case .openAI:     "https://api.openai.com/v1"
         case .anthropic:  "https://api.anthropic.com/v1"
         case .gemini:     nil

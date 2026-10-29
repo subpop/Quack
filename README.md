@@ -6,7 +6,7 @@ A native macOS AI chat client that connects to multiple LLM providers from a sin
 
 ## Features
 
-- **Multi-provider support** -- Chat with models from OpenAI, Anthropic, Google Gemini, Vertex AI, Ollama, Apple Intelligence (on-device), MLX, OpenRouter, Groq, Together, Mistral, and any OpenAI-compatible endpoint.
+- **Multi-provider support** -- Chat with models from OpenAI, Anthropic, Google Gemini, Ollama, Apple Intelligence (on-device), MLX, OpenRouter, Groq, Together, Mistral, and any OpenAI-compatible endpoint.
 - **Built-in tools** -- Read files, write files, run shell commands, fetch URLs, search the web, and activate skills without any external setup.
 - **Skills** -- Install specialized skill packages from Git repositories and activate them on demand. Skills use a progressive disclosure model, loading instructions only when needed to keep context focused.
 - **MCP integration** -- Connect external MCP servers via stdio transport with a three-tier permission model (Always Allow, Ask, Deny) and per-session server selection.
@@ -50,19 +50,18 @@ xcodebuild test -project Quack.xcodeproj -scheme Quack
 
 ## Supported Providers
 
-| Provider | Platform | Connection |
+| Provider | Protocol | Connection |
 |---|---|---|
-| OpenAI | OpenAI Compatible | API key |
-| Anthropic (Claude) | Anthropic | API key |
-| Google Gemini | Gemini | API key |
-| Vertex AI (Gemini) | Vertex AI | Google Cloud ADC |
-| Apple Intelligence | Foundation Models | On-device (no key required) |
-| MLX | MLX | On-device (no key required) |
-| Ollama | OpenAI Compatible | Local server (no key required) |
-| OpenRouter | OpenAI Compatible | API key |
-| Groq | OpenAI Compatible | API key |
-| Together | OpenAI Compatible | API key |
-| Mistral | OpenAI Compatible | API key |
+| OpenAI | OpenAI Chat Completions | API key |
+| Anthropic (Claude) | Anthropic Messages | API key |
+| Google Gemini | Gemini generateContent | API key |
+| Apple Intelligence | Apple Intelligence | On-device (no key required) |
+| MLX | MLX (On-Device) | On-device (no key required) |
+| Ollama | Ollama | Local server (no key required) |
+| OpenRouter | OpenAI Chat Completions | API key |
+| Groq | OpenAI Chat Completions | API key |
+| Together | OpenAI Chat Completions | API key |
+| Mistral | OpenAI Chat Completions | API key |
 | Custom | OpenAI Compatible | Configurable endpoint + API key |
 
 ## Built-in Tools
