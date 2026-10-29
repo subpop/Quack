@@ -67,7 +67,8 @@ struct ProviderPlatformTests {
     @Test func defaultBaseURL() {
         #expect(ProviderPlatform.anthropicMessages.defaultBaseURL == "https://api.anthropic.com/v1")
         #expect(ProviderPlatform.ollama.defaultBaseURL == "http://localhost:11434")
-        #expect(ProviderPlatform.openAIChatCompletions.defaultBaseURL == nil)
+        #expect(ProviderPlatform.openAIChatCompletions.defaultBaseURL == "https://api.openai.com/v1")
+        #expect(ProviderPlatform.openAIResponses.defaultBaseURL == "https://api.openai.com/v1")
         #expect(ProviderPlatform.geminiGenerateContent.defaultBaseURL == nil)
         #expect(ProviderPlatform.foundationModels.defaultBaseURL == nil)
     }
@@ -197,7 +198,7 @@ struct ProviderPlatformTests {
     }
 
     @Test func providerConfigurationMergesCustomHeaders() {
-        let baseURL = URL(string: "https://opencode.ai/inference/go/openai/v1")
+        let baseURL = URL(string: "https://opencode.ai/zen/go/v1")
         let config = ProviderPlatform.openAIChatCompletions.providerConfiguration(
             baseURL: baseURL,
             apiKey: "key",

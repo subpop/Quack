@@ -82,7 +82,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .openAI:    "green"
         case .anthropic: "orange"
-        case .mistral:   "orange"
+        case .mistral:   "red"
         case .opencode:  "cyan"
         case .ollama:    "gray"
         case .custom:    "secondary"
@@ -107,7 +107,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .openAI:    "https://api.openai.com/v1"
         case .anthropic: "https://api.anthropic.com/v1"
         case .mistral:   "https://api.mistral.ai/v1"
-        case .opencode:  "https://opencode.ai/inference/openai/v1"
+        case .opencode:  "https://opencode.ai/zen/go/v1"
         case .ollama:    "http://localhost:11434"
         case .custom:    nil
         }

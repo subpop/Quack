@@ -102,6 +102,7 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// The default base URL for newly created providers of this platform, if any.
     public var defaultBaseURL: String? {
         switch self {
+        case .openAIResponses, .openAIChatCompletions: "https://api.openai.com/v1"
         case .anthropicMessages: "https://api.anthropic.com/v1"
         case .ollama: "http://localhost:11434"
         default: nil

@@ -29,7 +29,7 @@ struct ProviderPresetTests {
         #expect(ProviderPreset.openAI.baseURL == "https://api.openai.com/v1")
         #expect(ProviderPreset.anthropic.baseURL == "https://api.anthropic.com/v1")
         #expect(ProviderPreset.mistral.baseURL == "https://api.mistral.ai/v1")
-        #expect(ProviderPreset.opencode.baseURL == "https://opencode.ai/inference/openai/v1")
+        #expect(ProviderPreset.opencode.baseURL == "https://opencode.ai/zen/go/v1")
         #expect(ProviderPreset.ollama.baseURL == "http://localhost:11434")
         #expect(ProviderPreset.custom.baseURL == nil)
     }

@@ -15,8 +15,7 @@
   use `{sessionID}` in a value to send the chat session ID, so gateways can
   track multi-turn conversations
 - 🔌 Added the OpenCode provider preset, which sends the
-  `x-opencode-session` header the OpenCode Console gateway requires; Go
-  subscribers can point the preset's base URL at the Go gateway
+  `x-opencode-session` header the OpenCode Console gateway requires
 - 💥 Removed the Together provider preset
 - ✂️ Presets are now quick-fill templates over plain custom providers —
   OpenAI, Anthropic, Mistral, OpenCode, Ollama, and a blank Custom tile;

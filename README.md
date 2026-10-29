@@ -50,7 +50,7 @@ xcodebuild test -project Quack.xcodeproj -scheme Quack
 
 ## Supported Providers
 
-Every provider entry is a plain, fully editable configuration; the built-in presets (OpenAI, Anthropic, Mistral, OpenCode, Ollama) are just quick fills. Any wire protocol can be configured by hand, including Google Gemini, which has no preset. OpenCode Go subscribers can start from the OpenCode preset and point the base URL at the Go gateway.
+Every provider entry is a plain, fully editable configuration; the built-in presets (OpenAI, Anthropic, Mistral, OpenCode, Ollama) are just quick fills. Any wire protocol can be configured by hand, including Google Gemini, which has no preset.
 
 | Provider | Protocol | Connection |
 |---|---|---|
