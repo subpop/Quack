@@ -50,7 +50,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .openAI:    Image("openai")
         case .anthropic: Image("anthropic")
         case .mistral:   Image("mistral")
-        case .opencode:  Image(systemName: "sparkles")
+        case .opencode:  Image("opencode")
         case .ollama:    Image("ollama")
         case .custom:    Image(systemName: "slider.horizontal.3")
         }
@@ -60,7 +60,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
     /// Custom assets need explicit sizing via `.resizable()` to match SF Symbol scale.
     public var isCustomIcon: Bool {
         switch self {
-        case .custom, .opencode: false
+        case .custom: false
         default: true
         }
     }
@@ -71,7 +71,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .openAI:    "openai"
         case .anthropic: "anthropic"
         case .mistral:   "mistral"
-        case .opencode:  "sparkles"
+        case .opencode:  "opencode"
         case .ollama:    "ollama"
         case .custom:    "slider.horizontal.3"
         }

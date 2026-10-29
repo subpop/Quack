@@ -90,7 +90,7 @@ struct ProviderPresetTests {
 
     @Test func customPresetIsCustomIcon() {
         #expect(ProviderPreset.custom.isCustomIcon == false)
-        #expect(ProviderPreset.opencode.isCustomIcon == false)
+        #expect(ProviderPreset.opencode.isCustomIcon == true)
         #expect(ProviderPreset.openAI.isCustomIcon == true)
         #expect(ProviderPreset.anthropic.isCustomIcon == true)
     }
