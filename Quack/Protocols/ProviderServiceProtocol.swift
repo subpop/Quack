@@ -36,6 +36,10 @@ public protocol ProviderServiceProtocol: AnyObject, Observable {
     /// yields a custom configuration with unknown capabilities.
     func modelConfiguration(id: String, for profile: ProviderProfile?) -> ModelConfiguration
 
+    /// The effective context window for a session, in tokens: the session
+    /// override or the resolved model's catalog limit. Nil when unknown.
+    func effectiveContextWindow(for session: ChatSession, profiles: [ProviderProfile]) -> Int?
+
     /// Fallback profile when the session has no provider set.
     func fallbackProfile(from profiles: [ProviderProfile]) -> ProviderProfile?
 
@@ -66,6 +70,7 @@ private final class PlaceholderProviderService: ProviderServiceProtocol {
     func resolvedProfile(for session: ChatSession, profiles: [ProviderProfile]) -> ProviderProfile? { nil }
     func resolvedModel(for session: ChatSession, profiles: [ProviderProfile]) -> String { "unknown" }
     func modelConfiguration(id: String, for profile: ProviderProfile?) -> ModelConfiguration { .custom(id) }
+    func effectiveContextWindow(for session: ChatSession, profiles: [ProviderProfile]) -> Int? { nil }
     func fallbackProfile(from profiles: [ProviderProfile]) -> ProviderProfile? { nil }
     func invalidateCache() {}
 }

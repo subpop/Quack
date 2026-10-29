@@ -15,6 +15,7 @@
 import Foundation
 import SwiftData
 import InferenceKit
+import InferenceKitFoundationModels
 
 @Observable
 @MainActor
@@ -60,6 +61,14 @@ public final class ProviderService: ProviderServiceProtocol {
     ) -> InferenceKit.ModelConfiguration {
         guard let profile else { return .custom(id) }
 
+        // The on-device model is a single catalog entry that lives with its
+        // engine; the requested id is kept as the wire id.
+        if profile.platform == .foundationModels {
+            var config = ModelConfiguration.foundationModels
+            config.providerModelID = id
+            return config
+        }
+
         for providerID in profile.platform.catalogProviderIDs(for: profile) {
             if var config = ModelCatalog.bundled.model(id, providerID: providerID) {
                 if profile.platform == .openAIChatCompletions || profile.platform == .openAIResponses {
@@ -70,6 +79,21 @@ public final class ProviderService: ProviderServiceProtocol {
         }
 
         return .custom(id)
+    }
+
+    /// The effective context window for a session, in tokens: the session
+    /// override, or the resolved model's catalog limit. Nil when both are
+    /// unknown, which disables automatic compaction.
+    public func effectiveContextWindow(
+        for session: ChatSession,
+        profiles: [ProviderProfile]
+    ) -> Int? {
+        if let override = session.contextWindowTokens, override > 0 {
+            return override
+        }
+        let profile = resolvedProfile(for: session, profiles: profiles)
+        let modelID = session.modelIdentifier ?? profile?.defaultModel ?? ""
+        return modelConfiguration(id: modelID, for: profile).contextWindowTokens
     }
 
     /// Build an `InferenceClient` for the given session.
@@ -128,8 +152,17 @@ public final class ProviderService: ProviderServiceProtocol {
         profile: ProviderProfile,
         model: InferenceKit.ModelConfiguration
     ) -> GenerationOptions {
-        let providerMaxTokens = session.maxTokens ?? profile.maxTokens
-        let baseMaxTokens = providerMaxTokens > 0 ? providerMaxTokens : profile.platform.defaultMaxTokens
+        // Max output tokens: the session's value (stamped from the persona or
+        // set in the inspector), else the model's catalog default, else the
+        // platform default — Anthropic's wire format requires a value.
+        let baseMaxTokens: Int
+        if let sessionTokens = session.maxTokens, sessionTokens > 0 {
+            baseMaxTokens = sessionTokens
+        } else if let modelTokens = model.maxOutputTokens, modelTokens > 0 {
+            baseMaxTokens = modelTokens
+        } else {
+            baseMaxTokens = profile.platform.defaultMaxTokens
+        }
 
         // Local platforms have no reasoning support; their engines reject
         // thinking requests.
@@ -139,7 +172,6 @@ public final class ProviderService: ProviderServiceProtocol {
         } else {
             thinking = Self.resolveThinking(
                 sessionEffort: session.reasoningEffort,
-                providerEffort: profile.reasoningEffort,
                 capability: model.thinking
             )
         }
@@ -151,6 +183,13 @@ public final class ProviderService: ProviderServiceProtocol {
             thinking: thinking
         )
         options.thinking = thinking
+        // The context window drives Ollama's num_ctx and MLX's KV-cache
+        // size; remote wire formats ignore it.
+        if let override = session.contextWindowTokens, override > 0 {
+            options.contextWindowTokens = override
+        } else {
+            options.contextWindowTokens = model.contextWindowTokens
+        }
         if profile.cachingEnabled && profile.platform.supportsCaching {
             options.promptCaching = PromptCaching()
         }
@@ -249,10 +288,9 @@ public final class ProviderService: ProviderServiceProtocol {
     ///   unvalidated.
     private static func resolveThinking(
         sessionEffort: String?,
-        providerEffort: String?,
         capability: ThinkingCapability?
     ) -> ThinkingConfiguration? {
-        guard let effortString = sessionEffort ?? providerEffort else { return nil }
+        guard let effortString = sessionEffort else { return nil }
 
         if effortString == "none" {
             if let supported = capability?.supportedEfforts, supported.contains(.none) {

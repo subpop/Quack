@@ -54,12 +54,6 @@ public final class ProviderProfile {
 
     public var defaultModel: String
 
-    // MARK: - Parameters
-
-    public var maxTokens: Int
-    public var contextWindowSize: Int?
-    public var reasoningEffort: String?
-
     // MARK: - Provider-Specific
 
     public var cachingEnabled: Bool  // Anthropic prompt caching
@@ -176,9 +170,6 @@ public final class ProviderProfile {
         baseURL: String? = nil,
         customHeaders: [String: String] = [:],
         defaultModel: String = "",
-        maxTokens: Int = 4096,
-        contextWindowSize: Int? = nil,
-        reasoningEffort: String? = nil,
         cachingEnabled: Bool = false,
         retryMaxAttempts: Int = 3,
         retryBaseDelay: Double = 1.0,
@@ -196,9 +187,6 @@ public final class ProviderProfile {
         self.baseURL = baseURL
         self.customHeadersJSON = Self.encodeCustomHeaders(customHeaders)
         self.defaultModel = defaultModel
-        self.maxTokens = maxTokens
-        self.contextWindowSize = contextWindowSize
-        self.reasoningEffort = reasoningEffort
         self.cachingEnabled = cachingEnabled
         self.retryMaxAttempts = retryMaxAttempts
         self.retryBaseDelay = retryBaseDelay
@@ -228,9 +216,7 @@ public final class ProviderProfile {
                 platform: .foundationModels,
                 isEnabled: true,
                 sortOrder: 3,
-                defaultModel: "on-device",
-                maxTokens: 4096,
-                contextWindowSize: 4096
+                defaultModel: "on-device"
             ),
         ]
     }
@@ -243,43 +229,34 @@ public final class ProviderProfile {
                 platform: .openAIChatCompletions,
                 sortOrder: 0,
                 baseURL: "https://api.openai.com/v1",
-                defaultModel: "gpt-4o",
-                maxTokens: 16384,
-                contextWindowSize: 128_000
+                defaultModel: "gpt-4o"
             ),
             ProviderProfile(
                 name: "Anthropic",
                 platform: .anthropicMessages,
                 sortOrder: 1,
                 baseURL: "https://api.anthropic.com/v1",
-                defaultModel: "claude-sonnet-4-20250514",
-                maxTokens: 40_000,
-                contextWindowSize: 200_000
+                defaultModel: "claude-sonnet-4-20250514"
             ),
             ProviderProfile(
                 name: "Ollama",
                 platform: .ollama,
                 sortOrder: 2,
                 baseURL: "http://localhost:11434",
-                defaultModel: "llama3.2",
-                maxTokens: 4096
+                defaultModel: "llama3.2"
             ),
             ProviderProfile(
                 name: "Apple Intelligence",
                 platform: .foundationModels,
                 isEnabled: true,
                 sortOrder: 3,
-                defaultModel: "on-device",
-                maxTokens: 4096,
-                contextWindowSize: 4096
+                defaultModel: "on-device"
             ),
             ProviderProfile(
                 name: "Google AI",
                 platform: .geminiGenerateContent,
                 sortOrder: 4,
-                defaultModel: "gemini-2.5-flash",
-                maxTokens: 40_000,
-                contextWindowSize: 1_048_576
+                defaultModel: "gemini-2.5-flash"
             ),
         ]
     }

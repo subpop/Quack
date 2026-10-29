@@ -36,6 +36,11 @@ public final class ChatSession {
     public var maxMessages: Int?
     public var maxToolRounds: Int?
 
+    /// Per-session override for the context window, in tokens. When nil,
+    /// the context window comes from the resolved model's catalog entry;
+    /// if that is unknown too, automatic compaction stays off.
+    public var contextWindowTokens: Int?
+
     @Relationship(deleteRule: .cascade, inverse: \ChatMessageRecord.session)
     public var messages: [ChatMessageRecord] = []
 
@@ -183,12 +188,12 @@ public final class ChatSession {
         self.isPinned = false
         self.workingDirectory = workingDirectory
 
-        // Copy from profile at creation time
+        // Copy from profile at creation time. Model options are not copied:
+        // they come from the persona (via the assistant init) or the model's
+        // own catalog defaults.
         if let profile {
             self.providerIDString = profile.id.uuidString
             self.modelIdentifier = profile.defaultModel
-            self.maxTokens = profile.maxTokens
-            self.reasoningEffort = profile.reasoningEffort
         }
     }
 

@@ -183,62 +183,10 @@ struct ProviderDetailSheet: View {
                     ),
                     profile: profile
                 )
-
-                if !profile.platform.isLocal {
-                    ReasoningEffortRow(
-                        effort: Binding(
-                            get: { profile.reasoningEffort },
-                            set: { newValue in
-                                profile.reasoningEffort = newValue
-                                save()
-                                providerService.invalidateCache()
-                            }
-                        ),
-                        capability: providerService.modelConfiguration(id: profile.defaultModel, for: profile).thinking
-                    )
-                }
             }
 
             // MARK: - Advanced
             Section("Advanced") {
-                LabeledContent(content: {
-                    TextField("",
-                              value: $profile.maxTokens,
-                              format: .number,
-                              prompt: Text(profile.platform.defaultMaxTokens.formatted()))
-                    .frame(width: 100)
-                    .multilineTextAlignment(.trailing)
-                    .onChange(of: profile.maxTokens) {
-                        save()
-                        providerService.invalidateCache()
-                    }
-                }, label: {
-                    Text("Maximum Tokens")
-                    Text("The maximum number of tokens the model can generate in a single response before it stops producing output.")
-                    if let footnote = ReasoningEffortRow.maxTokensFootnote(
-                        effort: profile.reasoningEffort,
-                        capability: providerService.modelConfiguration(id: profile.defaultModel, for: profile).thinking
-                    ) {
-                        Text(footnote)
-                    }
-                })
-
-                LabeledContent(content: {
-                    TextField("",
-                              value: $profile.contextWindowSize,
-                              format: .number,
-                              prompt: Text("auto"))
-                        .frame(width: 100)
-                        .multilineTextAlignment(.trailing)
-                        .onChange(of: profile.contextWindowSize) {
-                            save()
-                            providerService.invalidateCache()
-                        }
-                }, label: {
-                    Text("Context Window")
-                    Text("The total number of tokens the conversation can consume before the app compresses (summarizes) the context to free up space.")
-                })
-
                 if profile.platform.supportsCaching {
                     LabeledContent(content: {
                         Toggle("", isOn: $profile.cachingEnabled)

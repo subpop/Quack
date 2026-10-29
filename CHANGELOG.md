@@ -34,6 +34,23 @@
   reject them (OpenAI o-series, GPT-5 and later)
 - 📝 Reasoning and max-token fields show the thinking-token budget each
   effort level maps to for budget-era models
+- 🧠 Context windows now come from the bundled model catalog instead of a
+  stored per-provider field; models not in the catalog have no context
+  window until one is set per-session, and automatic compaction stays off
+  for those sessions
+- 🎛️ The inspector's Context tab shows the effective context window and
+  offers a per-session override, and the compaction threshold is disabled
+  when the window is unknown
+- 💥 Model options moved off the provider: maximum tokens and reasoning
+  effort live on the persona (stamped into new sessions) and the session
+  inspector, not the provider sheet; schema V13 adds the session context
+  override and V14 drops the provider columns, migrating profiles in place
+- ⚙️ Max output tokens now resolve from the session value, the model's
+  catalog limit, or the protocol default
+- 📦 Ollama requests now pass the effective context window as `num_ctx`,
+  and MLX bounds its KV cache by the same value
+- 🔌 The on-device Apple Intelligence model now appears in model pickers
+  as "on-device" and reports its 4,096-token context and output limits
 - 🐛 Fix the provider sheet's Base Delay placeholder showing 30 instead
   of the actual default of 1 second
 - 🔄 Model-list fallbacks now come from the bundled model catalog instead

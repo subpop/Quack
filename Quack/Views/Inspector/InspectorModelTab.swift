@@ -151,18 +151,16 @@ struct InspectorModelTab: View {
         providerService.resolvedProfile(for: session, profiles: profiles)?.platform.isLocal ?? false
     }
 
-    /// The effort the session will send: the session override or the
-    /// provider default.
+    /// The effort the session will send: the session's stamped value.
     private var resolvedReasoningEffort: String? {
-        let profile = providerService.resolvedProfile(for: session, profiles: profiles)
-        return session.reasoningEffort ?? profile?.reasoningEffort
+        session.reasoningEffort
     }
 
     private var effectiveMaxTokensPlaceholder: String {
-        let profile = providerService.resolvedProfile(for: session, profiles: profiles)
-        if let tokens = profile?.maxTokens, tokens > 0 {
+        if let tokens = resolvedModelConfiguration.maxOutputTokens, tokens > 0 {
             return tokens.formatted()
         }
+        let profile = providerService.resolvedProfile(for: session, profiles: profiles)
         return (profile?.platform.defaultMaxTokens ?? 4_096).formatted()
     }
 

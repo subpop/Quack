@@ -112,14 +112,14 @@ struct ChatSessionTests {
         let profile = ProviderProfile(
             name: "OpenAI",
             platform: .openAIChatCompletions,
-            defaultModel: "gpt-4o",
-            maxTokens: 16384,
-            reasoningEffort: "high"
+            defaultModel: "gpt-4o"
         )
         let session = ChatSession(title: "Test", profile: profile)
         #expect(session.providerID == profile.id)
         #expect(session.modelIdentifier == "gpt-4o")
-        #expect(session.maxTokens == 16384)
-        #expect(session.reasoningEffort == "high")
+        // Model options are not copied from the profile; they come from the
+        // persona (via the assistant init) or the model's catalog defaults.
+        #expect(session.maxTokens == nil)
+        #expect(session.reasoningEffort == nil)
     }
 }

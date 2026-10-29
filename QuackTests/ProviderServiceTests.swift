@@ -131,7 +131,7 @@ struct ProviderServiceTests {
         #expect(options.thinking == .disabled)
     }
 
-    @Test @MainActor func nilEffortYieldsProviderDefault() throws {
+    @Test @MainActor func nilEffortSendsNoThinkingConfiguration() throws {
         let model = try #require(ModelCatalog.bundled.model("gpt-5", providerID: "openai"))
         let options = thinkingOptions(effort: nil, model: model)
         #expect(options.thinking == nil)
@@ -162,6 +162,103 @@ struct ProviderServiceTests {
     @Test @MainActor func unknownModelPassesEffortThrough() {
         let options = thinkingOptions(effort: "medium", model: .custom("mystery-model"))
         #expect(options.thinking == .effort(.medium))
+    }
+
+    // MARK: - Generation options
+
+    @Test @MainActor func sessionMaxTokensOverrideModelAndPlatform() {
+        let profile = ProviderProfile(name: "Test", platform: .anthropicMessages)
+        let session = ChatSession()
+        session.maxTokens = 2_048
+        let model = ModelConfiguration(id: "test-model", maxOutputTokens: 32_768)
+
+        let options = ProviderService().makeGenerationOptions(for: session, profile: profile, model: model)
+
+        #expect(options.maxOutputTokens == 2_048)
+    }
+
+    @Test @MainActor func modelMaxOutputTokensUsedWhenSessionUnset() {
+        let profile = ProviderProfile(name: "Test", platform: .anthropicMessages)
+        let session = ChatSession()
+        let model = ModelConfiguration(id: "test-model", maxOutputTokens: 32_768)
+
+        let options = ProviderService().makeGenerationOptions(for: session, profile: profile, model: model)
+
+        #expect(options.maxOutputTokens == 32_768)
+    }
+
+    @Test @MainActor func platformMaxTokensUsedWhenModelUnknown() {
+        let profile = ProviderProfile(name: "Test", platform: .anthropicMessages)
+        let session = ChatSession()
+
+        let options = ProviderService().makeGenerationOptions(for: session, profile: profile, model: .custom("mystery-model"))
+
+        #expect(options.maxOutputTokens == 40_000)
+    }
+
+    @Test @MainActor func contextWindowPropagatesFromSessionOverride() {
+        let profile = ProviderProfile(name: "Test", platform: .ollama)
+        let session = ChatSession()
+        session.contextWindowTokens = 8_192
+        let model = ModelConfiguration(id: "test-model", contextWindowTokens: 200_000)
+
+        let options = ProviderService().makeGenerationOptions(for: session, profile: profile, model: model)
+
+        #expect(options.contextWindowTokens == 8_192)
+    }
+
+    @Test @MainActor func contextWindowPropagatesFromModelWhenSessionUnset() {
+        let profile = ProviderProfile(name: "Test", platform: .ollama)
+        let session = ChatSession()
+        let model = ModelConfiguration(id: "test-model", contextWindowTokens: 200_000)
+
+        let options = ProviderService().makeGenerationOptions(for: session, profile: profile, model: model)
+
+        #expect(options.contextWindowTokens == 200_000)
+    }
+
+    // MARK: - Effective context window
+
+    @Test @MainActor func effectiveContextWindowPrefersSessionOverride() {
+        let service = ProviderService()
+        let profile = ProviderProfile(name: "Anthropic", platform: .anthropicMessages)
+        let session = ChatSession()
+        session.providerID = profile.id
+        session.modelIdentifier = "claude-sonnet-4-5"
+        session.contextWindowTokens = 8_192
+
+        #expect(service.effectiveContextWindow(for: session, profiles: [profile]) == 8_192)
+    }
+
+    @Test @MainActor func effectiveContextWindowFromCatalog() {
+        let service = ProviderService()
+        let profile = ProviderProfile(name: "Anthropic", platform: .anthropicMessages)
+        let session = ChatSession()
+        session.providerID = profile.id
+        session.modelIdentifier = "claude-sonnet-4-5"
+
+        #expect(service.effectiveContextWindow(for: session, profiles: [profile]) == 200_000)
+    }
+
+    @Test @MainActor func effectiveContextWindowForOnDeviceModel() {
+        let service = ProviderService()
+        let profile = ProviderProfile(
+            name: "Apple Intelligence", platform: .foundationModels, defaultModel: "on-device"
+        )
+        let session = ChatSession()
+        session.providerID = profile.id
+
+        #expect(service.effectiveContextWindow(for: session, profiles: [profile]) == 4_096)
+    }
+
+    @Test @MainActor func effectiveContextWindowNilForUnknownModel() {
+        let service = ProviderService()
+        let profile = ProviderProfile(name: "Gateway", platform: .openAIChatCompletions)
+        let session = ChatSession()
+        session.providerID = profile.id
+        session.modelIdentifier = "mystery-model"
+
+        #expect(service.effectiveContextWindow(for: session, profiles: [profile]) == nil)
     }
 
     // MARK: - Model configuration lookup

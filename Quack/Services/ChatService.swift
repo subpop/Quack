@@ -278,7 +278,8 @@ public final class ChatService: ChatServiceProtocol {
             var messages = history
             if let self {
                 let compacted = await self.compactHistoryIfNeeded(
-                    messages, systemParts: systemParts, session: session, profile: profile,
+                    messages, systemParts: systemParts, session: session,
+                    contextWindow: providerService.effectiveContextWindow(for: session, profiles: profiles),
                     modelContext: modelContext
                 )
                 systemParts = compacted.systemParts
@@ -442,8 +443,9 @@ public final class ChatService: ChatServiceProtocol {
         let (systemParts, messages) = MessageConverter.toMessages(session.sortedMessages)
         guard messages.count > 2 else { return }
 
-        let profile = providerService.resolvedProfile(for: session, profiles: profiles)
-        let contextWindowSize = profile?.contextWindowSize ?? 128_000
+        // Manual compaction needs a target budget even when the model's
+        // context window is unknown; automatic compaction stays off then.
+        let contextWindowSize = providerService.effectiveContextWindow(for: session, profiles: profiles) ?? 128_000
 
         _ = await performCompaction(
             messages,
@@ -586,7 +588,8 @@ public final class ChatService: ChatServiceProtocol {
             var messages = history
             if let self {
                 let compacted = await self.compactHistoryIfNeeded(
-                    messages, systemParts: systemParts, session: session, profile: profile,
+                    messages, systemParts: systemParts, session: session,
+                    contextWindow: providerService.effectiveContextWindow(for: session, profiles: profiles),
                     modelContext: modelContext
                 )
                 systemParts = compacted.systemParts
@@ -989,17 +992,18 @@ public final class ChatService: ChatServiceProtocol {
     ///   - messages: The full converted message history.
     ///   - systemParts: System prompt parts derived from persisted records.
     ///   - session: The current chat session.
-    ///   - profile: The resolved provider profile (for context window size).
+    ///   - contextWindow: The effective context window in tokens, from the
+    ///     session override or the model's catalog entry.
     ///   - modelContext: The SwiftData model context for persistence.
     /// - Returns: The system parts and message history, compacted if needed.
     private func compactHistoryIfNeeded(
         _ messages: [Message],
         systemParts: [String],
         session: ChatSession,
-        profile: ProviderProfile?,
+        contextWindow: Int?,
         modelContext: ModelContext
     ) async -> (systemParts: [String], messages: [Message]) {
-        guard let contextWindowSize = profile?.contextWindowSize, contextWindowSize > 0 else {
+        guard let contextWindowSize = contextWindow, contextWindowSize > 0 else {
             return (systemParts, messages)
         }
 

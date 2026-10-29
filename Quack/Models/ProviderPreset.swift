@@ -137,29 +137,6 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    public var maxTokens: Int {
-        switch self {
-        case .anthropic: 40_000
-        case .openAI:    16_384
-        case .mistral:   8_192
-        case .opencode:  16_384
-        case .ollama:    4_096
-        case .custom:    4_096
-        }
-    }
-
-    public var contextWindowSize: Int? {
-        switch self {
-        case .openAI:    128_000
-        case .anthropic: 200_000
-        case .mistral:   128_000
-        case .opencode:  262_144
-        default:         nil
-        }
-    }
-
-    public var reasoningEffort: String? { nil }
-
     // MARK: - Provider-Specific
 
     public var cachingEnabled: Bool {
@@ -202,9 +179,6 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
             baseURL: baseURL,
             customHeaders: customHeaders,
             defaultModel: defaultModel,
-            maxTokens: maxTokens,
-            contextWindowSize: contextWindowSize,
-            reasoningEffort: reasoningEffort,
             cachingEnabled: cachingEnabled,
             retryMaxAttempts: retryMaxAttempts,
             retryBaseDelay: retryBaseDelay,

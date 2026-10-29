@@ -390,14 +390,14 @@ struct AssistantDetailSheet: View {
                         "",
                         value: $assistant.maxTokens,
                         format: .number,
-                        prompt: Text("Default")
+                        prompt: Text(maxTokensPlaceholder)
                     )
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 100)
                     .onChange(of: assistant.maxTokens) { save() }
                 }, label: {
                     Text("Maximum Tokens")
-                    Text("Max output length per response.")
+                    Text("Max output length per response, stamped into new sessions.")
                     if let footnote = ReasoningEffortRow.maxTokensFootnote(
                         effort: resolvedReasoningEffort,
                         capability: resolvedModelConfiguration.thinking
@@ -651,10 +651,19 @@ struct AssistantDetailSheet: View {
         resolvedProfile?.platform.isLocal ?? false
     }
 
-    /// The effort a session from this assistant will send: the assistant
-    /// override or the provider default.
+    /// The effort a session from this assistant will send.
     private var resolvedReasoningEffort: String? {
-        assistant.reasoningEffort ?? resolvedProfile?.reasoningEffort
+        assistant.reasoningEffort
+    }
+
+    /// The max-tokens value a session from this assistant gets when the
+    /// persona leaves it unset: the model's catalog limit, else the
+    /// platform default.
+    private var maxTokensPlaceholder: String {
+        if let tokens = resolvedModelConfiguration.maxOutputTokens, tokens > 0 {
+            return tokens.formatted()
+        }
+        return (resolvedProfile?.platform.defaultMaxTokens ?? 4_096).formatted()
     }
 
     private var defaultBinding: Binding<Bool> {

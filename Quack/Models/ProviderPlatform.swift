@@ -278,7 +278,7 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
         case .mlx:
             return mlxDownloadedModelIDsFromDisk()
         case .foundationModels:
-            return []
+            return ["on-device"]
         default:
             for providerID in catalogProviderIDs(for: profile) {
                 if let models = ModelCatalog.bundled.providers[providerID], !models.isEmpty {

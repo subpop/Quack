@@ -2333,6 +2333,454 @@ public enum QuackSchemaV12: VersionedSchema {
     }
 }
 
+// MARK: - Schema V13 (Session Context Override)
+
+/// V13 adds `contextWindowTokens` to `ChatSession`, a per-session override
+/// for the context window that otherwise comes from the model catalog.
+public enum QuackSchemaV13: VersionedSchema {
+    public nonisolated(unsafe) static var versionIdentifier: Schema.Version = .init(13, 0, 0)
+
+    public static var models: [any PersistentModel.Type] {
+        [
+            ChatSession.self,
+            ChatMessageRecord.self,
+            ProviderProfile.self,
+            MCPServerConfig.self,
+            Assistant.self,
+            AgentSkill.self,
+        ]
+    }
+
+    @Model
+    public final class ChatSession {
+        public var id: UUID
+        public var title: String
+        public var createdAt: Date
+        public var updatedAt: Date
+        public var isArchived: Bool
+        public var isPinned: Bool
+
+        public var providerIDString: String?
+        public var modelIdentifier: String?
+        public var systemPrompt: String?
+        public var temperature: Double?
+        public var maxTokens: Int?
+        public var reasoningEffort: String?
+        public var compactionThreshold: Double?
+        public var maxMessages: Int?
+        public var maxToolRounds: Int?
+        public var contextWindowTokens: Int?
+
+        @Relationship(deleteRule: .cascade, inverse: \ChatMessageRecord.session)
+        public var messages: [ChatMessageRecord] = []
+
+        public var enabledMCPServerIDsRaw: String?
+        public var enabledBuiltInToolIDsRaw: String?
+        public var alwaysEnabledSkillNamesRaw: String?
+        public var toolPermissionOverridesJSON: String?
+
+        public var assistantIDString: String?
+
+        public var summary: String?
+
+        public var workingDirectory: String?
+
+        public init(id: UUID = UUID(), title: String = "", createdAt: Date = .init(), updatedAt: Date = .init(), isArchived: Bool = false, isPinned: Bool = false) {
+            self.id = id
+            self.title = title
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.isArchived = isArchived
+            self.isPinned = isPinned
+        }
+    }
+
+    @Model
+    public final class ChatMessageRecord {
+        public var id: UUID
+        public var roleRaw: String
+        public var content: String
+        public var timestamp: Date
+
+        public var inputTokens: Int?
+        public var outputTokens: Int?
+        public var reasoningTokens: Int?
+
+        public var reasoning: String?
+
+        public var toolCallsJSON: String?
+        public var contentSegmentsJSON: String?
+        public var attachmentsJSON: String?
+
+        public var isCompactionSummary: Bool?
+        public var compactedMessageCount: Int?
+
+        public var toolCallId: String?
+        public var toolName: String?
+
+        public var session: ChatSession?
+
+        public init(id: UUID = UUID(), roleRaw: String = "", content: String = "", timestamp: Date = .init()) {
+            self.id = id
+            self.roleRaw = roleRaw
+            self.content = content
+            self.timestamp = timestamp
+        }
+    }
+
+    @Model
+    public final class ProviderProfile {
+        public var id: UUID
+        public var name: String
+        public var kindRaw: String
+        public var isEnabled: Bool
+        public var sortOrder: Int
+
+        public var iconName: String
+        public var iconIsCustom: Bool
+        public var iconColorName: String
+
+        public var baseURL: String?
+        public var customHeadersJSON: String?
+
+        public var defaultModel: String
+
+        public var maxTokens: Int
+        public var contextWindowSize: Int?
+        public var reasoningEffort: String?
+
+        public var cachingEnabled: Bool
+
+        public var retryMaxAttempts: Int
+        public var retryBaseDelay: Double
+        public var retryMaxDelay: Double
+
+        public var modelsDevProviderID: String?
+
+        public init(id: UUID, name: String, kindRaw: String, isEnabled: Bool, sortOrder: Int, iconName: String, iconIsCustom: Bool, iconColorName: String, baseURL: String?, customHeadersJSON: String?, defaultModel: String, maxTokens: Int, contextWindowSize: Int?, reasoningEffort: String?, cachingEnabled: Bool, retryMaxAttempts: Int, retryBaseDelay: Double, retryMaxDelay: Double, modelsDevProviderID: String?) {
+            self.id = id
+            self.name = name
+            self.kindRaw = kindRaw
+            self.isEnabled = isEnabled
+            self.sortOrder = sortOrder
+            self.iconName = iconName
+            self.iconIsCustom = iconIsCustom
+            self.iconColorName = iconColorName
+            self.baseURL = baseURL
+            self.customHeadersJSON = customHeadersJSON
+            self.defaultModel = defaultModel
+            self.maxTokens = maxTokens
+            self.contextWindowSize = contextWindowSize
+            self.reasoningEffort = reasoningEffort
+            self.cachingEnabled = cachingEnabled
+            self.retryMaxAttempts = retryMaxAttempts
+            self.retryBaseDelay = retryBaseDelay
+            self.retryMaxDelay = retryMaxDelay
+            self.modelsDevProviderID = modelsDevProviderID
+        }
+    }
+
+    @Model
+    public final class MCPServerConfig {
+        public var id: UUID
+        public var name: String
+        public var command: String
+        public var argumentsRaw: String
+        public var environmentJSON: String?
+        public var workingDirectory: String?
+        public var isEnabled: Bool
+        public var initializationTimeout: Double
+        public var toolCallTimeout: Double
+
+        public var toolPermissionRaw: String?
+
+        public init(id: UUID = UUID(), name: String = "", command: String = "", argumentsRaw: String = "", isEnabled: Bool = true, initializationTimeout: Double = 30.0, toolCallTimeout: Double = 60.0) {
+            self.id = id
+            self.name = name
+            self.command = command
+            self.argumentsRaw = argumentsRaw
+            self.isEnabled = isEnabled
+            self.initializationTimeout = initializationTimeout
+            self.toolCallTimeout = toolCallTimeout
+        }
+    }
+
+    @Model
+    public final class Assistant {
+        public var id: UUID
+        public var name: String
+        public var systemPrompt: String?
+        public var providerIDString: String?
+        public var modelIdentifier: String?
+        public var isDefault: Bool
+        public var sortOrder: Int
+        public var iconName: String?
+        public var colorRaw: String?
+
+        public var temperature: Double?
+        public var maxTokens: Int?
+        public var reasoningEffort: String?
+        public var compactionThreshold: Double?
+        public var maxMessages: Int?
+        public var maxToolRounds: Int?
+
+        public var enabledMCPServerIDsRaw: String?
+        public var enabledBuiltInToolIDsRaw: String?
+        public var alwaysEnabledSkillNamesRaw: String?
+        public var toolPermissionDefaultsJSON: String?
+
+        public init(id: UUID = UUID(), name: String = "", isDefault: Bool = false, sortOrder: Int = 0) {
+            self.id = id
+            self.name = name
+            self.isDefault = isDefault
+            self.sortOrder = sortOrder
+        }
+    }
+
+    @Model
+    public final class AgentSkill {
+        public var id: UUID
+        public var name: String
+        public var source: String
+        public var skillDescription: String?
+        public var contentHash: String?
+        public var isEnabled: Bool
+        public var installedAt: Date
+        public var updatedAt: Date
+        public var contentPath: String?
+
+        public init(id: UUID = UUID(), name: String = "", source: String = "", isEnabled: Bool = true, installedAt: Date = .init(), updatedAt: Date = .init()) {
+            self.id = id
+            self.name = name
+            self.source = source
+            self.isEnabled = isEnabled
+            self.installedAt = installedAt
+            self.updatedAt = updatedAt
+        }
+    }
+}
+
+// MARK: - Schema V14 (Model Options Off The Profile)
+
+/// V14 drops the `maxTokens`, `contextWindowSize`, and `reasoningEffort`
+/// columns from `ProviderProfile`; model options now live on the persona
+/// and session, and context windows come from the model catalog.
+public enum QuackSchemaV14: VersionedSchema {
+    public nonisolated(unsafe) static var versionIdentifier: Schema.Version = .init(14, 0, 0)
+
+    public static var models: [any PersistentModel.Type] {
+        [
+            ChatSession.self,
+            ChatMessageRecord.self,
+            ProviderProfile.self,
+            MCPServerConfig.self,
+            Assistant.self,
+            AgentSkill.self,
+        ]
+    }
+
+    @Model
+    public final class ChatSession {
+        public var id: UUID
+        public var title: String
+        public var createdAt: Date
+        public var updatedAt: Date
+        public var isArchived: Bool
+        public var isPinned: Bool
+
+        public var providerIDString: String?
+        public var modelIdentifier: String?
+        public var systemPrompt: String?
+        public var temperature: Double?
+        public var maxTokens: Int?
+        public var reasoningEffort: String?
+        public var compactionThreshold: Double?
+        public var maxMessages: Int?
+        public var maxToolRounds: Int?
+        public var contextWindowTokens: Int?
+
+        @Relationship(deleteRule: .cascade, inverse: \ChatMessageRecord.session)
+        public var messages: [ChatMessageRecord] = []
+
+        public var enabledMCPServerIDsRaw: String?
+        public var enabledBuiltInToolIDsRaw: String?
+        public var alwaysEnabledSkillNamesRaw: String?
+        public var toolPermissionOverridesJSON: String?
+
+        public var assistantIDString: String?
+
+        public var summary: String?
+
+        public var workingDirectory: String?
+
+        public init(id: UUID = UUID(), title: String = "", createdAt: Date = .init(), updatedAt: Date = .init(), isArchived: Bool = false, isPinned: Bool = false) {
+            self.id = id
+            self.title = title
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.isArchived = isArchived
+            self.isPinned = isPinned
+        }
+    }
+
+    @Model
+    public final class ChatMessageRecord {
+        public var id: UUID
+        public var roleRaw: String
+        public var content: String
+        public var timestamp: Date
+
+        public var inputTokens: Int?
+        public var outputTokens: Int?
+        public var reasoningTokens: Int?
+
+        public var reasoning: String?
+
+        public var toolCallsJSON: String?
+        public var contentSegmentsJSON: String?
+        public var attachmentsJSON: String?
+
+        public var isCompactionSummary: Bool?
+        public var compactedMessageCount: Int?
+
+        public var toolCallId: String?
+        public var toolName: String?
+
+        public var session: ChatSession?
+
+        public init(id: UUID = UUID(), roleRaw: String = "", content: String = "", timestamp: Date = .init()) {
+            self.id = id
+            self.roleRaw = roleRaw
+            self.content = content
+            self.timestamp = timestamp
+        }
+    }
+
+    @Model
+    public final class ProviderProfile {
+        public var id: UUID
+        public var name: String
+        public var kindRaw: String
+        public var isEnabled: Bool
+        public var sortOrder: Int
+
+        public var iconName: String
+        public var iconIsCustom: Bool
+        public var iconColorName: String
+
+        public var baseURL: String?
+        public var customHeadersJSON: String?
+
+        public var defaultModel: String
+
+        public var cachingEnabled: Bool
+
+        public var retryMaxAttempts: Int
+        public var retryBaseDelay: Double
+        public var retryMaxDelay: Double
+
+        public var modelsDevProviderID: String?
+
+        public init(id: UUID, name: String, kindRaw: String, isEnabled: Bool, sortOrder: Int, iconName: String, iconIsCustom: Bool, iconColorName: String, baseURL: String?, customHeadersJSON: String?, defaultModel: String, cachingEnabled: Bool, retryMaxAttempts: Int, retryBaseDelay: Double, retryMaxDelay: Double, modelsDevProviderID: String?) {
+            self.id = id
+            self.name = name
+            self.kindRaw = kindRaw
+            self.isEnabled = isEnabled
+            self.sortOrder = sortOrder
+            self.iconName = iconName
+            self.iconIsCustom = iconIsCustom
+            self.iconColorName = iconColorName
+            self.baseURL = baseURL
+            self.customHeadersJSON = customHeadersJSON
+            self.defaultModel = defaultModel
+            self.cachingEnabled = cachingEnabled
+            self.retryMaxAttempts = retryMaxAttempts
+            self.retryBaseDelay = retryBaseDelay
+            self.retryMaxDelay = retryMaxDelay
+            self.modelsDevProviderID = modelsDevProviderID
+        }
+    }
+
+    @Model
+    public final class MCPServerConfig {
+        public var id: UUID
+        public var name: String
+        public var command: String
+        public var argumentsRaw: String
+        public var environmentJSON: String?
+        public var workingDirectory: String?
+        public var isEnabled: Bool
+        public var initializationTimeout: Double
+        public var toolCallTimeout: Double
+
+        public var toolPermissionRaw: String?
+
+        public init(id: UUID = UUID(), name: String = "", command: String = "", argumentsRaw: String = "", isEnabled: Bool = true, initializationTimeout: Double = 30.0, toolCallTimeout: Double = 60.0) {
+            self.id = id
+            self.name = name
+            self.command = command
+            self.argumentsRaw = argumentsRaw
+            self.isEnabled = isEnabled
+            self.initializationTimeout = initializationTimeout
+            self.toolCallTimeout = toolCallTimeout
+        }
+    }
+
+    @Model
+    public final class Assistant {
+        public var id: UUID
+        public var name: String
+        public var systemPrompt: String?
+        public var providerIDString: String?
+        public var modelIdentifier: String?
+        public var isDefault: Bool
+        public var sortOrder: Int
+        public var iconName: String?
+        public var colorRaw: String?
+
+        public var temperature: Double?
+        public var maxTokens: Int?
+        public var reasoningEffort: String?
+        public var compactionThreshold: Double?
+        public var maxMessages: Int?
+        public var maxToolRounds: Int?
+
+        public var enabledMCPServerIDsRaw: String?
+        public var enabledBuiltInToolIDsRaw: String?
+        public var alwaysEnabledSkillNamesRaw: String?
+        public var toolPermissionDefaultsJSON: String?
+
+        public init(id: UUID = UUID(), name: String = "", isDefault: Bool = false, sortOrder: Int = 0) {
+            self.id = id
+            self.name = name
+            self.isDefault = isDefault
+            self.sortOrder = sortOrder
+        }
+    }
+
+    @Model
+    public final class AgentSkill {
+        public var id: UUID
+        public var name: String
+        public var source: String
+        public var skillDescription: String?
+        public var contentHash: String?
+        public var isEnabled: Bool
+        public var installedAt: Date
+        public var updatedAt: Date
+        public var contentPath: String?
+
+        public init(id: UUID = UUID(), name: String = "", source: String = "", isEnabled: Bool = true, installedAt: Date = .init(), updatedAt: Date = .init()) {
+            self.id = id
+            self.name = name
+            self.source = source
+            self.isEnabled = isEnabled
+            self.installedAt = installedAt
+            self.updatedAt = updatedAt
+        }
+    }
+}
+
 // MARK: - Migration Plan
 
 /// Describes the evolution of Quack's schema and how to migrate between versions.
@@ -2344,17 +2792,17 @@ public enum QuackSchemaV12: VersionedSchema {
 /// 4. Add a migration stage (`.lightweight` or `.custom`) to `stages`.
 public enum QuackMigrationPlan: SchemaMigrationPlan {
     public static var schemas: [any VersionedSchema.Type] {
-        [QuackSchemaV1.self, QuackSchemaV2.self, QuackSchemaV3.self, QuackSchemaV4.self, QuackSchemaV5.self, QuackSchemaV6.self, QuackSchemaV7.self, QuackSchemaV8.self, QuackSchemaV10.self, QuackSchemaV11.self, QuackSchemaV12.self]
+        [QuackSchemaV1.self, QuackSchemaV2.self, QuackSchemaV3.self, QuackSchemaV4.self, QuackSchemaV5.self, QuackSchemaV6.self, QuackSchemaV7.self, QuackSchemaV8.self, QuackSchemaV10.self, QuackSchemaV11.self, QuackSchemaV12.self, QuackSchemaV13.self, QuackSchemaV14.self]
     }
 
     /// Snapshots carried between the V11 → V12 migration closures. Populated
     /// by `willMigrate`, consumed and cleared by `didMigrate`. Migration runs
     /// once, while the container is being created.
-    private nonisolated(unsafe) static var profileSnapshots: [ProfileSnapshot] = []
+    private nonisolated(unsafe) static var profileSnapshotsV12: [ProfileSnapshotV12] = []
 
-    /// Field-for-field copy of a `ProviderProfile`, for migrating between
-    /// schema versions with different column sets.
-    private struct ProfileSnapshot: Sendable {
+    /// Field-for-field copy of a `ProviderProfile` across the V11 → V12
+    /// migration, which drops the `requiresAPIKey` column.
+    private struct ProfileSnapshotV12: Sendable {
         var id: UUID
         var name: String
         var kindRaw: String
@@ -2422,6 +2870,73 @@ public enum QuackMigrationPlan: SchemaMigrationPlan {
         }
     }
 
+    /// Snapshots carried between the V13 → V14 migration closures. Populated
+    /// by `willMigrate`, consumed and cleared by `didMigrate`. Migration runs
+    /// once, while the container is being created.
+    private nonisolated(unsafe) static var profileSnapshotsV14: [ProfileSnapshotV14] = []
+
+    /// Field-for-field copy of a `ProviderProfile` across the V13 → V14
+    /// migration, which drops the `maxTokens`, `contextWindowSize`, and
+    /// `reasoningEffort` columns.
+    private struct ProfileSnapshotV14: Sendable {
+        var id: UUID
+        var name: String
+        var kindRaw: String
+        var isEnabled: Bool
+        var sortOrder: Int
+        var iconName: String
+        var iconIsCustom: Bool
+        var iconColorName: String
+        var baseURL: String?
+        var customHeadersJSON: String?
+        var defaultModel: String
+        var cachingEnabled: Bool
+        var retryMaxAttempts: Int
+        var retryBaseDelay: Double
+        var retryMaxDelay: Double
+        var modelsDevProviderID: String?
+
+        init(_ profile: QuackSchemaV13.ProviderProfile) {
+            self.id = profile.id
+            self.name = profile.name
+            self.kindRaw = profile.kindRaw
+            self.isEnabled = profile.isEnabled
+            self.sortOrder = profile.sortOrder
+            self.iconName = profile.iconName
+            self.iconIsCustom = profile.iconIsCustom
+            self.iconColorName = profile.iconColorName
+            self.baseURL = profile.baseURL
+            self.customHeadersJSON = profile.customHeadersJSON
+            self.defaultModel = profile.defaultModel
+            self.cachingEnabled = profile.cachingEnabled
+            self.retryMaxAttempts = profile.retryMaxAttempts
+            self.retryBaseDelay = profile.retryBaseDelay
+            self.retryMaxDelay = profile.retryMaxDelay
+            self.modelsDevProviderID = profile.modelsDevProviderID
+        }
+
+        var restored: QuackSchemaV14.ProviderProfile {
+            QuackSchemaV14.ProviderProfile(
+                id: id,
+                name: name,
+                kindRaw: kindRaw,
+                isEnabled: isEnabled,
+                sortOrder: sortOrder,
+                iconName: iconName,
+                iconIsCustom: iconIsCustom,
+                iconColorName: iconColorName,
+                baseURL: baseURL,
+                customHeadersJSON: customHeadersJSON,
+                defaultModel: defaultModel,
+                cachingEnabled: cachingEnabled,
+                retryMaxAttempts: retryMaxAttempts,
+                retryBaseDelay: retryBaseDelay,
+                retryMaxDelay: retryMaxDelay,
+                modelsDevProviderID: modelsDevProviderID
+            )
+        }
+    }
+
     public static var stages: [MigrationStage] {
         [
             // V1 → V2: adds optional columns to ChatMessageRecord, ChatSession, and Assistant.
@@ -2463,16 +2978,39 @@ public enum QuackMigrationPlan: SchemaMigrationPlan {
                 toVersion: QuackSchemaV12.self,
                 willMigrate: { context in
                     let profiles = try context.fetch(FetchDescriptor<QuackSchemaV11.ProviderProfile>())
-                    Self.profileSnapshots = profiles.map(ProfileSnapshot.init)
+                    Self.profileSnapshotsV12 = profiles.map(ProfileSnapshotV12.init)
                     for profile in profiles {
                         context.delete(profile)
                     }
                 },
                 didMigrate: { context in
-                    for snapshot in Self.profileSnapshots {
+                    for snapshot in Self.profileSnapshotsV12 {
                         context.insert(snapshot.restored)
                     }
-                    Self.profileSnapshots = []
+                    Self.profileSnapshotsV12 = []
+                }
+            ),
+            // V12 → V13: adds contextWindowTokens to ChatSession.
+            .lightweight(fromVersion: QuackSchemaV12.self, toVersion: QuackSchemaV13.self),
+            // V13 → V14: drops the maxTokens, contextWindowSize, and
+            // reasoningEffort columns from ProviderProfile; model options
+            // now live on the persona and session. Profiles are re-created
+            // with all other fields carried over.
+            .custom(
+                fromVersion: QuackSchemaV13.self,
+                toVersion: QuackSchemaV14.self,
+                willMigrate: { context in
+                    let profiles = try context.fetch(FetchDescriptor<QuackSchemaV13.ProviderProfile>())
+                    Self.profileSnapshotsV14 = profiles.map(ProfileSnapshotV14.init)
+                    for profile in profiles {
+                        context.delete(profile)
+                    }
+                },
+                didMigrate: { context in
+                    for snapshot in Self.profileSnapshotsV14 {
+                        context.insert(snapshot.restored)
+                    }
+                    Self.profileSnapshotsV14 = []
                 }
             ),
         ]

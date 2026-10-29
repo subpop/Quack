@@ -24,6 +24,7 @@ final class PreviewProviderService: ProviderServiceProtocol {
     func resolvedProfile(for session: ChatSession, profiles: [ProviderProfile]) -> ProviderProfile? { nil }
     func resolvedModel(for session: ChatSession, profiles: [ProviderProfile]) -> String { "unknown" }
     func modelConfiguration(id: String, for profile: ProviderProfile?) -> ModelConfiguration { .custom(id) }
+    func effectiveContextWindow(for session: ChatSession, profiles: [ProviderProfile]) -> Int? { 128_000 }
     func fallbackProfile(from profiles: [ProviderProfile]) -> ProviderProfile? { nil }
     func invalidateCache() {}
 }

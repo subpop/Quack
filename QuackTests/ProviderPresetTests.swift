@@ -50,14 +50,6 @@ struct ProviderPresetTests {
         #expect(ProviderPreset.custom.defaultModel == "")
     }
 
-    @Test func maxTokensValues() {
-        #expect(ProviderPreset.anthropic.maxTokens == 40_000)
-        #expect(ProviderPreset.openAI.maxTokens == 16_384)
-        #expect(ProviderPreset.mistral.maxTokens == 8_192)
-        #expect(ProviderPreset.opencode.maxTokens == 16_384)
-        #expect(ProviderPreset.ollama.maxTokens == 4_096)
-    }
-
     @Test func cachingEnabledOnlyForAnthropic() {
         #expect(ProviderPreset.anthropic.cachingEnabled == true)
         for preset in ProviderPreset.allCases where preset != .anthropic {
@@ -82,12 +74,6 @@ struct ProviderPresetTests {
         #expect(ProviderPreset.custom.modelsDevProviderID == nil)
     }
 
-    @Test func reasoningEffortNil() {
-        for preset in ProviderPreset.allCases {
-            #expect(preset.reasoningEffort == nil)
-        }
-    }
-
     @Test func customPresetIsCustomIcon() {
         #expect(ProviderPreset.custom.isCustomIcon == false)
         #expect(ProviderPreset.opencode.isCustomIcon == true)
@@ -102,7 +88,6 @@ struct ProviderPresetTests {
         #expect(profile.sortOrder == 5)
         #expect(profile.baseURL == "https://api.openai.com/v1")
         #expect(profile.defaultModel == "gpt-4o")
-        #expect(profile.maxTokens == 16_384)
         #expect(profile.cachingEnabled == false)
         #expect(profile.modelsDevProviderID == "openai")
     }
@@ -126,14 +111,5 @@ struct ProviderPresetTests {
         let profile = ProviderPreset.anthropic.makeProfile(sortOrder: 1)
         #expect(profile.cachingEnabled == true)
         #expect(profile.platform == .anthropicMessages)
-    }
-
-    @Test func contextWindowSizes() {
-        #expect(ProviderPreset.openAI.contextWindowSize == 128_000)
-        #expect(ProviderPreset.anthropic.contextWindowSize == 200_000)
-        #expect(ProviderPreset.mistral.contextWindowSize == 128_000)
-        #expect(ProviderPreset.opencode.contextWindowSize == 262_144)
-        #expect(ProviderPreset.ollama.contextWindowSize == nil)
-        #expect(ProviderPreset.custom.contextWindowSize == nil)
     }
 }

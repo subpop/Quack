@@ -107,7 +107,7 @@ struct ProviderPlatformTests {
         #expect(ProviderPlatform.ollama.knownModels(for: ollamaProfile).isEmpty)
 
         let localProfile = ProviderProfile(name: "Local", platform: .foundationModels)
-        #expect(ProviderPlatform.foundationModels.knownModels(for: localProfile).isEmpty)
+        #expect(ProviderPlatform.foundationModels.knownModels(for: localProfile) == ["on-device"])
     }
 
     @Test @MainActor func knownModelsPreferModelsDevProviderID() {

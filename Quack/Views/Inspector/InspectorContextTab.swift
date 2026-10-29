@@ -21,6 +21,8 @@ struct InspectorContextTab: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.skillService) private var skillService
+    @Environment(\.providerService) private var providerService
+    @Query(sort: \ProviderProfile.sortOrder) private var profiles: [ProviderProfile]
 
     var body: some View {
         Form {
@@ -56,6 +58,21 @@ struct InspectorContextTab: View {
     private var contextSection: some View {
         Section("Context Management") {
             LabeledContent(content: {
+                TextField(
+                    "",
+                    value: $session.contextWindowTokens,
+                    format: .number,
+                    prompt: Text("auto")
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 100)
+                .onChange(of: session.contextWindowTokens) { save() }
+            }, label: {
+                Text("Context Window")
+                Text(effectiveContextDescription)
+            })
+
+            LabeledContent(content: {
                 Slider(
                     value: compactionBinding,
                     in: 0.3...0.95,
@@ -73,8 +90,9 @@ struct InspectorContextTab: View {
                 }
             }, label: {
                 Text("Compaction Threshold")
-                Text("When to summarize context.")
+                Text(thresholdDescription)
             })
+            .disabled(effectiveContext == nil)
 
             LabeledContent(content: {
                 TextField(
@@ -90,6 +108,30 @@ struct InspectorContextTab: View {
                 Text("Limit messages sent to the model.")
             })
         }
+    }
+
+    // MARK: - Context Helpers
+
+    /// The effective context window: the session override or the resolved
+    /// model's catalog limit. Nil when both are unknown.
+    private var effectiveContext: Int? {
+        providerService.effectiveContextWindow(for: session, profiles: profiles)
+    }
+
+    private var effectiveContextDescription: String {
+        if let context = effectiveContext {
+            let source = (session.contextWindowTokens ?? 0) > 0 ? "session override" : "model limit"
+            return "\(context.formatted()) tokens · \(source)"
+        }
+        return "Unknown — set a value to enable compaction."
+    }
+
+    private var thresholdDescription: String {
+        guard let context = effectiveContext else {
+            return "When to summarize context."
+        }
+        let limit = Int(Double(context) * (session.compactionThreshold ?? 0.7))
+        return "Summarizes when the conversation exceeds about \(limit.formatted()) tokens."
     }
 
     // MARK: - Bindings
