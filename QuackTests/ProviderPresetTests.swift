@@ -4,7 +4,7 @@ import Foundation
 
 struct ProviderPresetTests {
     @Test func allCasesCount() {
-        #expect(ProviderPreset.allCases.count == 9)
+        #expect(ProviderPreset.allCases.count == 10)
     }
 
     @Test func displayNames() {
@@ -14,7 +14,8 @@ struct ProviderPresetTests {
         #expect(ProviderPreset.gemini.displayName == "Google Gemini")
         #expect(ProviderPreset.openRouter.displayName == "OpenRouter")
         #expect(ProviderPreset.groq.displayName == "Groq")
-        #expect(ProviderPreset.together.displayName == "Together")
+        #expect(ProviderPreset.opencodeZen.displayName == "OpenCode Zen")
+        #expect(ProviderPreset.opencodeGo.displayName == "OpenCode Go")
         #expect(ProviderPreset.mistral.displayName == "Mistral")
         #expect(ProviderPreset.custom.displayName == "Custom")
     }
@@ -26,7 +27,8 @@ struct ProviderPresetTests {
         #expect(ProviderPreset.gemini.platform == .geminiGenerateContent)
         #expect(ProviderPreset.openRouter.platform == .openAIChatCompletions)
         #expect(ProviderPreset.groq.platform == .openAIChatCompletions)
-        #expect(ProviderPreset.together.platform == .openAIChatCompletions)
+        #expect(ProviderPreset.opencodeZen.platform == .openAIChatCompletions)
+        #expect(ProviderPreset.opencodeGo.platform == .openAIChatCompletions)
         #expect(ProviderPreset.mistral.platform == .openAIChatCompletions)
         #expect(ProviderPreset.custom.platform == .openAIChatCompletions)
     }
@@ -36,7 +38,17 @@ struct ProviderPresetTests {
         #expect(ProviderPreset.openAI.baseURL == "https://api.openai.com/v1")
         #expect(ProviderPreset.anthropic.baseURL == "https://api.anthropic.com/v1")
         #expect(ProviderPreset.gemini.baseURL == nil)
+        #expect(ProviderPreset.opencodeZen.baseURL == "https://opencode.ai/inference/openai/v1")
+        #expect(ProviderPreset.opencodeGo.baseURL == "https://opencode.ai/inference/go/openai/v1")
         #expect(ProviderPreset.custom.baseURL == nil)
+    }
+
+    @Test func customHeaders() {
+        let expected = ["x-opencode-session": ProviderProfile.sessionIDPlaceholder]
+        #expect(ProviderPreset.opencodeZen.customHeaders == expected)
+        #expect(ProviderPreset.opencodeGo.customHeaders == expected)
+        #expect(ProviderPreset.openAI.customHeaders.isEmpty)
+        #expect(ProviderPreset.custom.customHeaders.isEmpty)
     }
 
     @Test func requiresAPIKey() {
@@ -82,6 +94,8 @@ struct ProviderPresetTests {
         #expect(ProviderPreset.openAI.modelsDevProviderID == "openai")
         #expect(ProviderPreset.anthropic.modelsDevProviderID == "anthropic")
         #expect(ProviderPreset.gemini.modelsDevProviderID == "google")
+        #expect(ProviderPreset.opencodeZen.modelsDevProviderID == "opencode")
+        #expect(ProviderPreset.opencodeGo.modelsDevProviderID == "opencode-go")
         #expect(ProviderPreset.ollama.modelsDevProviderID == nil)
         #expect(ProviderPreset.custom.modelsDevProviderID == nil)
     }
@@ -109,6 +123,12 @@ struct ProviderPresetTests {
         #expect(profile.maxTokens == 16_384)
         #expect(profile.cachingEnabled == false)
         #expect(profile.modelsDevProviderID == "openai")
+    }
+
+    @Test func makeProfileOpencodeSendsSessionHeader() {
+        let profile = ProviderPreset.opencodeGo.makeProfile(sortOrder: 2)
+        #expect(profile.customHeaders["x-opencode-session"] == ProviderProfile.sessionIDPlaceholder)
+        #expect(profile.resolvedCustomHeaders(sessionID: "ses-1")["x-opencode-session"] == "ses-1")
     }
 
     @Test func makeProfileCustomName() {

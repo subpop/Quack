@@ -28,7 +28,8 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
     case gemini
     case openRouter
     case groq
-    case together
+    case opencodeZen
+    case opencodeGo
     case mistral
     case custom
 
@@ -44,7 +45,8 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .gemini:     "Google Gemini"
         case .openRouter: "OpenRouter"
         case .groq:       "Groq"
-        case .together:   "Together"
+        case .opencodeZen: "OpenCode Zen"
+        case .opencodeGo:  "OpenCode Go"
         case .mistral:    "Mistral"
         case .custom:     "Custom"
         }
@@ -58,7 +60,8 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .gemini:     Image("gemini")
         case .openRouter: Image("openrouter")
         case .groq:       Image("groq")
-        case .together:   Image("together")
+        case .opencodeZen: Image(systemName: "sparkles")
+        case .opencodeGo:  Image(systemName: "bolt")
         case .mistral:    Image("mistral")
         case .custom:     Image(systemName: "slider.horizontal.3")
         }
@@ -68,7 +71,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
     /// Custom assets need explicit sizing via `.resizable()` to match SF Symbol scale.
     public var isCustomIcon: Bool {
         switch self {
-        case .custom: false
+        case .custom, .opencodeZen, .opencodeGo: false
         default: true
         }
     }
@@ -82,7 +85,8 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .gemini:     "gemini"
         case .openRouter: "openrouter"
         case .groq:       "groq"
-        case .together:   "together"
+        case .opencodeZen: "sparkles"
+        case .opencodeGo:  "bolt"
         case .mistral:    "mistral"
         case .custom:     "slider.horizontal.3"
         }
@@ -97,7 +101,8 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .gemini:     "blue"
         case .openRouter: "purple"
         case .groq:       "indigo"
-        case .together:   "cyan"
+        case .opencodeZen: "cyan"
+        case .opencodeGo:  "indigo"
         case .mistral:    "orange"
         case .custom:     "secondary"
         }
@@ -113,7 +118,8 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .gemini:     .geminiGenerateContent
         case .openRouter: .openAIChatCompletions
         case .groq:       .openAIChatCompletions
-        case .together:   .openAIChatCompletions
+        case .opencodeZen: .openAIChatCompletions
+        case .opencodeGo:  .openAIChatCompletions
         case .mistral:    .openAIChatCompletions
         case .custom:     .openAIChatCompletions
         }
@@ -127,9 +133,21 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .gemini:     nil
         case .openRouter: "https://openrouter.ai/api/v1"
         case .groq:       "https://api.groq.com/openai/v1"
-        case .together:   "https://api.together.xyz/v1"
+        case .opencodeZen: "https://opencode.ai/inference/openai/v1"
+        case .opencodeGo:  "https://opencode.ai/inference/go/openai/v1"
         case .mistral:    "https://api.mistral.ai/v1"
         case .custom:     nil
+        }
+    }
+
+    /// Custom HTTP headers sent with every request. The OpenCode presets
+    /// send the session header the Console gateway requires for routing
+    /// and prompt-cache reuse.
+    public var customHeaders: [String: String] {
+        switch self {
+        case .opencodeZen, .opencodeGo:
+            ["x-opencode-session": ProviderProfile.sessionIDPlaceholder]
+        default: [:]
         }
     }
 
@@ -150,7 +168,8 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .gemini:     "gemini-2.5-flash"
         case .openRouter: ""
         case .groq:       "llama-3.3-70b-versatile"
-        case .together:   "meta-llama/Llama-3.3-70B-Instruct-Turbo"
+        case .opencodeZen: "claude-sonnet-5"
+        case .opencodeGo:  "kimi-k2.7-code"
         case .mistral:    "mistral-large-latest"
         case .custom:     ""
         }
@@ -162,7 +181,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .openAI:     16_384
         case .gemini:     40_000
         case .groq:       8_192
-        case .together:   8_192
+        case .opencodeZen, .opencodeGo: 16_384
         case .mistral:    8_192
         case .openRouter: 16_384
         case .ollama:     4_096
@@ -176,8 +195,9 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .anthropic:  200_000
         case .gemini:     1_048_576
         case .groq:       128_000
+        case .opencodeZen: 1_000_000
+        case .opencodeGo:  262_144
         case .openRouter: nil
-        case .together:   128_000
         case .mistral:    128_000
         default:          nil
         }
@@ -212,7 +232,8 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         case .gemini:     "google"
         case .openRouter: "openrouter"
         case .groq:       "groq"
-        case .together:   "together-ai"
+        case .opencodeZen: "opencode"
+        case .opencodeGo:  "opencode-go"
         case .mistral:    "mistral"
         case .ollama:     nil
         case .custom:     nil
@@ -229,6 +250,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
             sortOrder: sortOrder,
             baseURL: baseURL,
             requiresAPIKey: requiresAPIKey,
+            customHeaders: customHeaders,
             defaultModel: defaultModel,
             maxTokens: maxTokens,
             contextWindowSize: contextWindowSize,

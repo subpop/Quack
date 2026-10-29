@@ -170,6 +170,18 @@ struct ProviderDetailSheet: View {
                 }
             }
 
+            // MARK: - Custom Headers
+            if !profile.platform.isLocal {
+                CustomHeadersSection(headers: Binding(
+                    get: { profile.customHeaders },
+                    set: { newValue in
+                        profile.customHeaders = newValue
+                        save()
+                        providerService.invalidateCache()
+                    }
+                ))
+            }
+
             // MARK: - Model
             Section {
                 ModelPicker(

@@ -89,9 +89,12 @@ public final class ModelListService: ModelListServiceProtocol {
             ? KeychainService.load(key: KeychainService.apiKeyKey(for: profile.id))
             : nil
 
+        // Model discovery has no conversation; the profile ID is a stable
+        // stand-in for the session placeholder.
         guard let provider = profile.platform.providerConfiguration(
             baseURL: baseURL,
-            apiKey: apiKey
+            apiKey: apiKey,
+            customHeaders: profile.resolvedCustomHeaders(sessionID: profile.id.uuidString)
         ) else {
             return
         }

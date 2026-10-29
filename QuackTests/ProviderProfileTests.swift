@@ -18,6 +18,21 @@ struct ProviderProfileTests {
         #expect(profile.retryMaxDelay == 30.0)
     }
 
+    @Test func customHeadersRoundTrip() {
+        let profile = ProviderProfile(name: "Test", platform: .openAIChatCompletions)
+        #expect(profile.customHeaders.isEmpty)
+        #expect(profile.customHeadersJSON == nil)
+
+        profile.customHeaders = ["x-opencode-session": ProviderProfile.sessionIDPlaceholder]
+        #expect(profile.customHeaders == ["x-opencode-session": "{sessionID}"])
+        #expect(profile.resolvedCustomHeaders(sessionID: "ses-1")
+            == ["x-opencode-session": "ses-1"])
+
+        profile.customHeaders = [:]
+        #expect(profile.customHeaders.isEmpty)
+        #expect(profile.customHeadersJSON == nil)
+    }
+
     @Test func platformSetterUpdatesIcon() {
         let profile = ProviderProfile(name: "Test", platform: .openAIChatCompletions)
         profile.platform = .anthropicMessages

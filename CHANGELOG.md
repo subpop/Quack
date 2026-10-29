@@ -11,6 +11,12 @@
   API, alongside Apple Intelligence and MLX
 - 💥 Removed the Vertex AI (Gemini) provider; provider profiles are reset on
   first launch and the built-in Apple Intelligence profile is restored
+- 🔗 Providers can define custom HTTP headers, sent with every request;
+  use `{sessionID}` in a value to send the chat session ID, so gateways can
+  track multi-turn conversations
+- 🔌 Added OpenCode Zen and OpenCode Go provider presets, which send the
+  `x-opencode-session` header the OpenCode Console gateway requires
+- 💥 Removed the Together provider preset
 - 🧠 Reasoning effort now maps to each model's supported thinking
   configuration (effort levels or token budgets)
 - 🧠 Reasoning pickers offer only the effort levels each model supports,

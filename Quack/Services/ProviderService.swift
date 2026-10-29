@@ -112,6 +112,7 @@ public final class ProviderService: ProviderServiceProtocol {
             model: model,
             baseURL: Self.resolveBaseURL(from: profile),
             apiKey: apiKey,
+            customHeaders: profile.resolvedCustomHeaders(sessionID: session.id.uuidString),
             mlxContainer: mlxContainer
         ) else {
             return nil

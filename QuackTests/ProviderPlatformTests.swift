@@ -196,6 +196,20 @@ struct ProviderPlatformTests {
         #expect(config?.wireFormatID == .ollama)
     }
 
+    @Test func providerConfigurationMergesCustomHeaders() {
+        let baseURL = URL(string: "https://opencode.ai/inference/go/openai/v1")
+        let config = ProviderPlatform.openAIChatCompletions.providerConfiguration(
+            baseURL: baseURL,
+            apiKey: "key",
+            customHeaders: ["x-opencode-session": "ses-1", "x-custom": "value"])
+        #expect(config?.defaultHeaders["x-opencode-session"] == "ses-1")
+        #expect(config?.defaultHeaders["x-custom"] == "value")
+
+        let plain = ProviderPlatform.openAIChatCompletions.providerConfiguration(
+            baseURL: baseURL, apiKey: "key")
+        #expect(plain?.defaultHeaders.isEmpty == true)
+    }
+
     // MARK: - Engine Construction
 
     @Test func makeEngineBuildsRemoteEngineWhenConfigured() {

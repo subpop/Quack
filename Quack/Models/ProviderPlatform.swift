@@ -157,10 +157,24 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// The InferenceKit provider configuration describing this platform's
     /// endpoint, wire format, and authentication. Returns `nil` for local
     /// platforms and when required connection details are missing.
+    ///
+    /// - Parameter customHeaders: Extra headers applied to every request,
+    ///   after authentication.
     public func providerConfiguration(
         baseURL: URL?,
-        apiKey: String?
+        apiKey: String?,
+        customHeaders: [String: String] = [:]
     ) -> ProviderConfiguration? {
+        guard var provider = endpointConfiguration(baseURL: baseURL, apiKey: apiKey) else {
+            return nil
+        }
+        for (name, value) in customHeaders {
+            provider.defaultHeaders[name] = value
+        }
+        return provider
+    }
+
+    private func endpointConfiguration(baseURL: URL?, apiKey: String?) -> ProviderConfiguration? {
         switch self {
         case .openAIChatCompletions, .openAIResponses:
             guard let baseURL else { return nil }
@@ -207,15 +221,22 @@ public enum ProviderPlatform: String, Codable, CaseIterable, Identifiable, Senda
     /// - Parameter mlxContainer: A pre-loaded MLX model container (type-erased).
     ///   Required for `.mlx`, ignored by all other platforms. Must be loaded via
     ///   `MLXModelService` before calling.
+    /// - Parameter customHeaders: Extra headers applied to every request,
+    ///   after authentication.
     public func makeEngine(
         model: ModelConfiguration,
         baseURL: URL?,
         apiKey: String?,
+        customHeaders: [String: String] = [:],
         mlxContainer: Any? = nil
     ) -> (any InferenceEngine)? {
         switch self {
         case .openAIChatCompletions, .openAIResponses, .anthropicMessages, .geminiGenerateContent, .ollama:
-            guard let provider = providerConfiguration(baseURL: baseURL, apiKey: apiKey) else {
+            guard let provider = providerConfiguration(
+                baseURL: baseURL,
+                apiKey: apiKey,
+                customHeaders: customHeaders
+            ) else {
                 return nil
             }
             return RemoteEngine(provider: provider, model: model)

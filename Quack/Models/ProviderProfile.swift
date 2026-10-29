@@ -47,6 +47,10 @@ public final class ProviderProfile {
     public var baseURL: String?
     public var requiresAPIKey: Bool
 
+    /// Custom HTTP headers, JSON-encoded name-value pairs. Sent with every
+    /// request to this provider.
+    public var customHeadersJSON: String?
+
     // MARK: - Model Defaults
 
     public var defaultModel: String
@@ -75,6 +79,42 @@ public final class ProviderProfile {
     public var modelsDevProviderID: String?
 
     // MARK: - Computed Properties
+
+    /// Placeholder that may appear in a custom header value; it is replaced
+    /// with the chat session ID at request time so gateways can route and
+    /// cache multi-turn conversations.
+    public static let sessionIDPlaceholder = "{sessionID}"
+
+    /// The custom HTTP headers sent with every request to this provider.
+    /// Values may contain ``sessionIDPlaceholder``.
+    public var customHeaders: [String: String] {
+        get {
+            guard let customHeadersJSON,
+                  let data = customHeadersJSON.data(using: .utf8),
+                  let headers = try? JSONDecoder().decode([String: String].self, from: data) else {
+                return [:]
+            }
+            return headers
+        }
+        set {
+            customHeadersJSON = Self.encodeCustomHeaders(newValue)
+        }
+    }
+
+    /// JSON-encodes custom headers; `nil` when empty or unencodable.
+    private static func encodeCustomHeaders(_ headers: [String: String]) -> String? {
+        guard !headers.isEmpty,
+              let data = try? JSONEncoder().encode(headers) else {
+            return nil
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// The custom headers with ``sessionIDPlaceholder`` occurrences replaced
+    /// with `sessionID`.
+    public func resolvedCustomHeaders(sessionID: String) -> [String: String] {
+        customHeaders.mapValues { $0.replacing(Self.sessionIDPlaceholder, with: sessionID) }
+    }
 
     public var platform: ProviderPlatform {
         get { ProviderPlatform(rawValue: kindRaw) ?? .openAIChatCompletions }
@@ -136,6 +176,7 @@ public final class ProviderProfile {
         sortOrder: Int = 0,
         baseURL: String? = nil,
         requiresAPIKey: Bool = true,
+        customHeaders: [String: String] = [:],
         defaultModel: String = "",
         maxTokens: Int = 4096,
         contextWindowSize: Int? = nil,
@@ -156,6 +197,7 @@ public final class ProviderProfile {
         self.sortOrder = sortOrder
         self.baseURL = baseURL
         self.requiresAPIKey = requiresAPIKey
+        self.customHeadersJSON = Self.encodeCustomHeaders(customHeaders)
         self.defaultModel = defaultModel
         self.maxTokens = maxTokens
         self.contextWindowSize = contextWindowSize

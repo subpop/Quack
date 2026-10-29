@@ -6,7 +6,7 @@ A native macOS AI chat client that connects to multiple LLM providers from a sin
 
 ## Features
 
-- **Multi-provider support** -- Chat with models from OpenAI, Anthropic, Google Gemini, Ollama, Apple Intelligence (on-device), MLX, OpenRouter, Groq, Together, Mistral, and any OpenAI-compatible endpoint.
+- **Multi-provider support** -- Chat with models from OpenAI, Anthropic, Google Gemini, OpenCode Zen, OpenCode Go, Ollama, Apple Intelligence (on-device), MLX, OpenRouter, Groq, Mistral, and any OpenAI-compatible endpoint.
 - **Built-in tools** -- Read files, write files, run shell commands, fetch URLs, search the web, and activate skills without any external setup.
 - **Skills** -- Install specialized skill packages from Git repositories and activate them on demand. Skills use a progressive disclosure model, loading instructions only when needed to keep context focused.
 - **MCP integration** -- Connect external MCP servers via stdio transport with a three-tier permission model (Always Allow, Ask, Deny) and per-session server selection.
@@ -58,9 +58,10 @@ xcodebuild test -project Quack.xcodeproj -scheme Quack
 | Apple Intelligence | Apple Intelligence | On-device (no key required) |
 | MLX | MLX (On-Device) | On-device (no key required) |
 | Ollama | Ollama | Local server (no key required) |
+| OpenCode Zen | OpenAI Chat Completions | API key |
+| OpenCode Go | OpenAI Chat Completions | API key |
 | OpenRouter | OpenAI Chat Completions | API key |
 | Groq | OpenAI Chat Completions | API key |
-| Together | OpenAI Chat Completions | API key |
 | Mistral | OpenAI Chat Completions | API key |
 | Custom | OpenAI Compatible | Configurable endpoint + API key |
 

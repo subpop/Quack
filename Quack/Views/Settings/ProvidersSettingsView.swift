@@ -263,7 +263,8 @@ private struct AddProviderSheet: View {
         case .gemini:     .blue
         case .openRouter: .purple
         case .groq:       .indigo
-        case .together:   .cyan
+        case .opencodeZen: .cyan
+        case .opencodeGo:  .indigo
         case .mistral:    .orange
         case .custom:     .secondary
         }
