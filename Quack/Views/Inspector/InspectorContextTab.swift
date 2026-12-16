@@ -15,7 +15,8 @@
 import SwiftUI
 import SwiftData
 
-/// Displays skills toggles and context management settings (compaction threshold, max messages).
+/// Displays context management settings (context window, compaction threshold,
+/// max messages) and skills toggles.
 struct InspectorContextTab: View {
     @Bindable var session: ChatSession
 
@@ -26,8 +27,8 @@ struct InspectorContextTab: View {
 
     var body: some View {
         Form {
-            skillsSection
             contextSection
+            skillsSection
         }
         .formStyle(.grouped)
     }
