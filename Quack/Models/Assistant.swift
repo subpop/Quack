@@ -55,6 +55,14 @@ public final class Assistant {
     /// override them independently via the inspector.
     public var toolPermissionDefaultsJSON: String?
 
+    /// Nil inherits the default configured for each tool or MCP server.
+    public var toolPermissionRaw: String?
+
+    public var toolPermission: ToolPermission? {
+        get { toolPermissionRaw.flatMap(ToolPermission.init(rawValue:)) }
+        set { toolPermissionRaw = newValue?.rawValue }
+    }
+
     /// The provider profile UUID for this assistant, if set.
     public var providerID: UUID? {
         get {
@@ -92,9 +100,15 @@ public final class Assistant {
     }
 
     /// Get the effective default permission for a specific tool in this assistant.
-    /// Checks assistant-level per-tool override first, then falls back to the server default.
+    /// Checks the per-tool override, then the assistant policy, then the tool or server default.
     public func effectivePermission(for toolName: String, serverDefault: ToolPermission) -> ToolPermission {
-        toolPermissionDefaults?[toolName] ?? serverDefault
+        toolPermissionDefaults?[toolName] ?? toolPermission ?? serverDefault
+    }
+
+    public func setToolPermissionOverride(_ permission: ToolPermission?, for toolName: String) {
+        var defaults = toolPermissionDefaults ?? [:]
+        defaults[toolName] = permission
+        toolPermissionDefaults = defaults.isEmpty ? nil : defaults
     }
 
     /// Set a per-tool permission default for this assistant.

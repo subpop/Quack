@@ -136,6 +136,7 @@ struct AssistantsSettingsView: View {
         copy.enabledBuiltInToolIDsRaw = assistant.enabledBuiltInToolIDsRaw
         copy.alwaysEnabledSkillNamesRaw = assistant.alwaysEnabledSkillNamesRaw
         copy.toolPermissionDefaultsJSON = assistant.toolPermissionDefaultsJSON
+        copy.toolPermissionRaw = assistant.toolPermissionRaw
         copy.iconName = assistant.iconName
         copy.colorRaw = assistant.colorRaw
         modelContext.insert(copy)
@@ -207,6 +208,14 @@ private struct AssistantRow: View {
 // MARK: - Assistant Detail Sheet
 
 struct AssistantDetailSheet: View {
+    private enum DetailTab: Hashable {
+        case profile
+        case generation
+        case tools
+        case skills
+        case advanced
+    }
+
     @Bindable var assistant: Assistant
 
     @Environment(\.modelContext) private var modelContext
@@ -222,6 +231,7 @@ struct AssistantDetailSheet: View {
     @State private var showingPromptGenerator = false
     @State private var agentDescription = ""
     @State private var isGeneratingPrompt = false
+    @State private var selectedTab: DetailTab = .profile
 
     /// Server IDs that we started temporarily for tool discovery in this sheet.
     /// When the sheet closes, these will be stopped if no active session needs them.
@@ -234,11 +244,28 @@ struct AssistantDetailSheet: View {
         VStack(spacing: 0) {
             sheetHeader
             Divider()
-            sheetForm
+            TabView(selection: $selectedTab) {
+                Tab("Profile", systemImage: "person.crop.circle", value: DetailTab.profile) {
+                    sheetForm(for: .profile)
+                }
+                Tab("Generation", systemImage: "cpu", value: DetailTab.generation) {
+                    sheetForm(for: .generation)
+                }
+                Tab("Tools", systemImage: "wrench.and.screwdriver", value: DetailTab.tools) {
+                    sheetForm(for: .tools)
+                }
+                Tab("Skills", systemImage: "sparkles", value: DetailTab.skills) {
+                    sheetForm(for: .skills)
+                }
+                Tab("Advanced", systemImage: "gearshape", value: DetailTab.advanced) {
+                    sheetForm(for: .advanced)
+                }
+            }
+            .tabViewStyle(.sidebarAdaptable)
             Divider()
             sheetFooter
         }
-        .frame(width: 500, height: 720)
+        .frame(width: 560, height: 620)
         .onAppear { startEnabledServers() }
         .onDisappear { stopTemporaryServers() }
         .alert(
@@ -259,33 +286,36 @@ struct AssistantDetailSheet: View {
     // MARK: - Header
 
     private var sheetHeader: some View {
-        VStack(spacing: 6) {
+        HStack {
             Image(systemName: assistant.resolvedIcon)
-                .font(.system(size: 28))
+                .font(.title2)
                 .foregroundStyle(.white)
-                .frame(width: 52, height: 52)
+                .frame(width: 40, height: 40)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(assistant.resolvedColor.gradient)
                 )
 
-            Text(assistant.name.isEmpty ? "Untitled" : assistant.name)
-                .font(.headline)
+            VStack(alignment: .leading) {
+                Text(assistant.name.isEmpty ? "Untitled" : assistant.name)
+                    .font(.headline)
 
-            if assistant.isDefault {
-                Text("Default Assistant")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if assistant.isDefault {
+                    Text("Default Assistant")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
+            Spacer()
         }
-        .padding(.top, 20)
-        .padding(.bottom, 12)
+        .padding()
     }
 
     // MARK: - Form
 
-    private var sheetForm: some View {
+    private func sheetForm(for tab: DetailTab) -> some View {
         Form {
+            if tab == .profile {
             // Identity
             Section {
                 TextField("Name", text: $assistant.name)
@@ -295,10 +325,49 @@ struct AssistantDetailSheet: View {
                 colorPicker
             }
 
+            // System Prompt
+            Section {
+                ZStack(alignment: .bottomTrailing) {
+                    TextEditor(text: systemPromptBinding)
+                        .font(.body.monospaced())
+                        .frame(minHeight: 120)
+                        .scrollContentBackground(.hidden)
+
+                    Button("Generate system prompt", systemImage: "apple.intelligence") {
+                        showingPromptGenerator = true
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .help("Generate system prompt")
+                    .popover(isPresented: $showingPromptGenerator) {
+                        promptGeneratorPopover
+                    }
+                }
+
+                if assistant.systemPrompt != nil {
+                    Button("Clear") {
+                        assistant.systemPrompt = nil
+                        save()
+                    }
+                    .font(.caption)
+                }
+            } header: {
+                Text("System Prompt")
+            }
+
+            Section {
+                Toggle("Default Assistant", isOn: defaultBinding)
+            } footer: {
+                Text("New conversations use the default assistant.")
+            }
+            }
+
+            if tab == .generation {
             // Provider
             Section("Provider") {
                 Picker("Provider", selection: providerBinding) {
-                    Text("None").tag(nil as UUID?)
+                    Text("Automatic (\(providerService.fallbackProfile(from: profiles)?.name ?? "None"))")
+                        .tag(nil as UUID?)
                     Divider()
                     ForEach(profiles.filter(\.isEnabled)) { profile in
                         Label {
@@ -320,71 +389,12 @@ struct AssistantDetailSheet: View {
                     ModelPicker(
                         selection: modelBinding,
                         profile: profile,
-                        placeholder: "Automatic"
+                        placeholder: "Automatic (\(assistant.modelIdentifier ?? profile.platform.knownModels(for: profile).first ?? "unknown"))"
                     )
                 }
             }
 
-            // System Prompt
-            Section {
-                ZStack(alignment: .bottomTrailing) {
-                    TextEditor(text: systemPromptBinding)
-                        .font(.body.monospaced())
-                        .frame(minHeight: 60)
-                        .scrollContentBackground(.hidden)
-
-                    Button {
-                        showingPromptGenerator = true
-                    } label: {
-                        Image(systemName: "apple.intelligence")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Generate system prompt")
-                    .popover(isPresented: $showingPromptGenerator) {
-                        promptGeneratorPopover
-                    }
-                }
-
-                if assistant.systemPrompt != nil {
-                    Button("Clear") {
-                        assistant.systemPrompt = nil
-                        save()
-                    }
-                    .font(.caption)
-                }
-            } header: {
-                Text("System Prompt")
-            }
-
-            // Parameters
-            Section("Parameters") {
-                if resolvedModelConfiguration.supportsTemperature != false {
-                    LabeledContent(content: {
-                        Slider(
-                            value: temperatureBinding,
-                            in: 0...2,
-                            step: 0.1
-                        )
-                        if assistant.temperature != nil {
-                            Button {
-                                assistant.temperature = nil
-                                save()
-                            } label: {
-                                Image(systemName: "arrow.counterclockwise")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Clear default")
-                        }
-                    }, label: {
-                        Text("Temperature")
-                        Text("Controls randomness of responses.")
-                    })
-                }
-
+            Section("Response") {
                 LabeledContent(content: {
                     TextField(
                         "",
@@ -413,16 +423,35 @@ struct AssistantDetailSheet: View {
                     )
                 }
 
+            }
+            }
+
+            if tab == .advanced {
+            Section("Sampling") {
+                if resolvedModelConfiguration.supportsTemperature != false {
+                    LabeledContent(content: {
+                        Slider(value: temperatureBinding, in: 0...2, step: 0.1)
+                        if assistant.temperature != nil {
+                            Button("Clear default", systemImage: "arrow.counterclockwise") {
+                                assistant.temperature = nil
+                                save()
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                        }
+                    }, label: {
+                        Text("Temperature")
+                        Text("Controls randomness of responses.")
+                    })
+                }
+            }
+
+            Section("Tool Use") {
                 LabeledContent(content: {
-                    TextField(
-                        "",
-                        value: $assistant.maxToolRounds,
-                        format: .number,
-                        prompt: Text("10")
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 100)
-                    .onChange(of: assistant.maxToolRounds) { save() }
+                    TextField("", value: $assistant.maxToolRounds, format: .number, prompt: Text("10"))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 100)
+                        .onChange(of: assistant.maxToolRounds) { save() }
                 }, label: {
                     Text("Max Tool Rounds")
                     Text("Tool-calling iterations per response.")
@@ -466,9 +495,18 @@ struct AssistantDetailSheet: View {
                     Text("Limit messages sent to the model.")
                 })
             }
+            }
 
+            if tab == .tools {
             // Tools
             Section {
+                Picker("Default Tool Permission", selection: toolPermissionBinding) {
+                    Text("Inherit Tool Settings").tag(nil as ToolPermission?)
+                    ForEach(ToolPermission.allCases, id: \.self) { permission in
+                        Text(permission.label).tag(permission as ToolPermission?)
+                    }
+                }
+
                 // Built-in Tools
                 ForEach(BuiltInTool.availableCases) { tool in
                     VStack(alignment: .leading, spacing: 0) {
@@ -541,17 +579,13 @@ struct AssistantDetailSheet: View {
             } header: {
                 Text("Tools")
             } footer: {
-                Text("Tools enabled here will be active by default in new chats. Set per-tool permissions to control how tools are executed.")
+                Text("Applies to new chats. Individual tool permissions override this default; Inherit uses each tool or server's settings.")
+            }
             }
 
+            if tab == .skills {
             // Skills
             skillsSection
-
-            // Default
-            Section {
-                Toggle("Default Assistant", isOn: defaultBinding)
-            } footer: {
-                Text("New conversations use the default assistant.")
             }
         }
         .formStyle(.grouped)
@@ -634,8 +668,11 @@ struct AssistantDetailSheet: View {
     // MARK: - Bindings
 
     private var resolvedProfile: ProviderProfile? {
-        guard let id = assistant.providerID else { return nil }
-        return profiles.first { $0.id == id }
+        if let id = assistant.providerID,
+           let profile = profiles.first(where: { $0.id == id }) {
+            return profile
+        }
+        return providerService.fallbackProfile(from: profiles)
     }
 
     /// The resolved model's capabilities, from the bundled catalog.
@@ -707,6 +744,13 @@ struct AssistantDetailSheet: View {
         )
     }
 
+    private var toolPermissionBinding: Binding<ToolPermission?> {
+        Binding(
+            get: { assistant.toolPermission },
+            set: { assistant.toolPermission = $0; save() }
+        )
+    }
+
     private var systemPromptBinding: Binding<String> {
         Binding(
             get: { assistant.systemPrompt ?? "" },
@@ -759,7 +803,7 @@ struct AssistantDetailSheet: View {
                 } else {
                     ids.removeAll { $0 == tool.rawValue }
                     // Clear any per-tool permission default
-                    assistant.setToolPermission(nil, for: tool.rawValue, serverDefault: builtInToolService.defaultPermission(for: tool))
+                    assistant.setToolPermissionOverride(nil, for: tool.rawValue)
                 }
                 assistant.enabledBuiltInToolIDs = ids.isEmpty ? nil : ids
                 save()
@@ -771,16 +815,19 @@ struct AssistantDetailSheet: View {
         let globalDefault = builtInToolService.defaultPermission(for: tool)
         let effective = assistant.effectivePermission(for: tool.rawValue, serverDefault: globalDefault)
 
-        return Picker("", selection: Binding(
-            get: { effective },
+        return Picker("", selection: Binding<ToolPermission?>(
+            get: { assistant.toolPermissionDefaults?[tool.rawValue] },
             set: { newValue in
-                assistant.setToolPermission(newValue, for: tool.rawValue, serverDefault: globalDefault)
+                assistant.setToolPermissionOverride(newValue, for: tool.rawValue)
                 save()
             }
         )) {
+            Text("Default (\((assistant.toolPermission ?? globalDefault).label))")
+                .tag(nil as ToolPermission?)
+            Divider()
             ForEach(ToolPermission.allCases, id: \.self) { perm in
                 Label(perm.label, systemImage: permissionIcon(for: perm))
-                    .tag(perm)
+                    .tag(perm as ToolPermission?)
             }
         }
         .labelsHidden()
@@ -824,16 +871,19 @@ struct AssistantDetailSheet: View {
     private func toolPermissionPicker(for toolName: String, serverDefault: ToolPermission) -> some View {
         let effective = assistant.effectivePermission(for: toolName, serverDefault: serverDefault)
 
-        return Picker("", selection: Binding(
-            get: { effective },
+        return Picker("", selection: Binding<ToolPermission?>(
+            get: { assistant.toolPermissionDefaults?[toolName] },
             set: { newValue in
-                assistant.setToolPermission(newValue, for: toolName, serverDefault: serverDefault)
+                assistant.setToolPermissionOverride(newValue, for: toolName)
                 save()
             }
         )) {
+            Text("Default (\((assistant.toolPermission ?? serverDefault).label))")
+                .tag(nil as ToolPermission?)
+            Divider()
             ForEach(ToolPermission.allCases, id: \.self) { perm in
                 Label(perm.label, systemImage: permissionIcon(for: perm))
-                    .tag(perm)
+                    .tag(perm as ToolPermission?)
             }
         }
         .labelsHidden()

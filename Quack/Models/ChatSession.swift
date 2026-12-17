@@ -61,6 +61,14 @@ public final class ChatSession {
     /// nil means "use the server-level default for all tools."
     public var toolPermissionOverridesJSON: String?
 
+    /// Nil inherits the default configured for each tool or MCP server.
+    public var toolPermissionRaw: String?
+
+    public var toolPermission: ToolPermission? {
+        get { toolPermissionRaw.flatMap(ToolPermission.init(rawValue:)) }
+        set { toolPermissionRaw = newValue?.rawValue }
+    }
+
     /// Auto-generated summary of the session topic, displayed as the row subtitle.
     public var summary: String?
 
@@ -148,9 +156,15 @@ public final class ChatSession {
     }
 
     /// Get the effective permission for a specific tool in this session.
-    /// Checks session override first, then falls back to the server default.
+    /// Checks the per-tool override, then the session policy, then the tool or server default.
     public func effectivePermission(for toolName: String, serverDefault: ToolPermission) -> ToolPermission {
-        toolPermissionOverrides?[toolName] ?? serverDefault
+        toolPermissionOverrides?[toolName] ?? toolPermission ?? serverDefault
+    }
+
+    public func setToolPermissionOverride(_ permission: ToolPermission?, for toolName: String) {
+        var overrides = toolPermissionOverrides ?? [:]
+        overrides[toolName] = permission
+        toolPermissionOverrides = overrides.isEmpty ? nil : overrides
     }
 
     /// Set a per-tool permission override for this session.
@@ -226,5 +240,6 @@ public final class ChatSession {
         self.enabledBuiltInToolIDsRaw = assistant.enabledBuiltInToolIDsRaw
         self.alwaysEnabledSkillNamesRaw = assistant.alwaysEnabledSkillNamesRaw
         self.toolPermissionOverridesJSON = assistant.toolPermissionDefaultsJSON
+        self.toolPermissionRaw = assistant.toolPermissionRaw
     }
 }

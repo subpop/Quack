@@ -26,6 +26,17 @@ struct InspectorToolsTab: View {
 
     var body: some View {
         Form {
+            Section("Default Tool Permission") {
+                Picker("Permission", selection: Binding<ToolPermission?>(
+                    get: { session.toolPermission },
+                    set: { session.toolPermission = $0; save() }
+                )) {
+                    Text("Inherit Tool Settings").tag(nil as ToolPermission?)
+                    ForEach(ToolPermission.allCases, id: \.self) { permission in
+                        Text(permission.label).tag(permission as ToolPermission?)
+                    }
+                }
+            }
             Section("Tools") {
                 // Built-in Tools
                 ForEach(BuiltInTool.availableCases) { tool in
@@ -99,6 +110,8 @@ struct InspectorToolsTab: View {
             }
         }
         .formStyle(.grouped)
+        .controlSize(.small)
+        .font(.subheadline)
     }
 
     // MARK: - MCP Status Indicator
@@ -157,7 +170,7 @@ struct InspectorToolsTab: View {
                 } else {
                     ids.removeAll { $0 == tool.rawValue }
                     // Clear any per-tool permission override
-                    session.setToolPermission(nil, for: tool.rawValue, serverDefault: builtInToolService.defaultPermission(for: tool))
+                    session.setToolPermissionOverride(nil, for: tool.rawValue)
                 }
                 session.enabledBuiltInToolIDs = ids.isEmpty ? nil : ids
                 save()
@@ -190,16 +203,19 @@ struct InspectorToolsTab: View {
         let globalDefault = builtInToolService.defaultPermission(for: tool)
         let effective = session.effectivePermission(for: tool.rawValue, serverDefault: globalDefault)
 
-        return Picker("", selection: Binding(
-            get: { effective },
+        return Picker("", selection: Binding<ToolPermission?>(
+            get: { session.toolPermissionOverrides?[tool.rawValue] },
             set: { newValue in
-                session.setToolPermission(newValue, for: tool.rawValue, serverDefault: globalDefault)
+                session.setToolPermissionOverride(newValue, for: tool.rawValue)
                 save()
             }
         )) {
+            Text("Default (\((session.toolPermission ?? globalDefault).label))")
+                .tag(nil as ToolPermission?)
+            Divider()
             ForEach(ToolPermission.allCases, id: \.self) { perm in
                 Label(perm.label, systemImage: permissionIcon(for: perm))
-                    .tag(perm)
+                    .tag(perm as ToolPermission?)
             }
         }
         .labelsHidden()
@@ -211,16 +227,19 @@ struct InspectorToolsTab: View {
     private func toolPermissionPicker(for toolName: String, serverDefault: ToolPermission) -> some View {
         let effective = session.effectivePermission(for: toolName, serverDefault: serverDefault)
 
-        return Picker("", selection: Binding(
-            get: { effective },
+        return Picker("", selection: Binding<ToolPermission?>(
+            get: { session.toolPermissionOverrides?[toolName] },
             set: { newValue in
-                session.setToolPermission(newValue, for: toolName, serverDefault: serverDefault)
+                session.setToolPermissionOverride(newValue, for: toolName)
                 save()
             }
         )) {
+            Text("Default (\((session.toolPermission ?? serverDefault).label))")
+                .tag(nil as ToolPermission?)
+            Divider()
             ForEach(ToolPermission.allCases, id: \.self) { perm in
                 Label(perm.label, systemImage: permissionIcon(for: perm))
-                    .tag(perm)
+                    .tag(perm as ToolPermission?)
             }
         }
         .labelsHidden()

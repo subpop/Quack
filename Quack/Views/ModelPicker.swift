@@ -47,28 +47,20 @@ struct ModelPicker: View {
     }
 
     var body: some View {
-        let models = modelListService.models(for: profile)
-
-        if !models.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                pickerView
-                if isCustom {
-                    customTextField
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            pickerView
+            if isCustom {
+                customTextField
             }
-            .task {
-                await modelListService.fetchModels(for: profile)
-                syncCustomState()
-            }
-            .onChange(of: profile.id) {
-                Task { await modelListService.fetchModels(for: profile) }
-                syncCustomState()
-            }
-            .onChange(of: profile.platform) {
-                modelListService.invalidate(for: profile)
-                Task { await modelListService.fetchModels(for: profile) }
-                syncCustomState()
-            }
+        }
+        .task(id: profile.id) {
+            await modelListService.fetchModels(for: profile)
+            syncCustomState()
+        }
+        .onChange(of: profile.platform) {
+            modelListService.invalidate(for: profile)
+            Task { await modelListService.fetchModels(for: profile) }
+            syncCustomState()
         }
     }
 
@@ -87,8 +79,7 @@ struct ModelPicker: View {
                 Text(model)
                     .tag(model)
             }
-
-            Divider()
+            if !models.isEmpty { Divider() }
 
             Text("Custom\u{2026}")
                 .tag(Self.customTag)

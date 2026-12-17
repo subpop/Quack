@@ -90,6 +90,38 @@ struct AssistantTests {
         #expect(assistant.effectivePermission(for: "tool_b", serverDefault: .deny) == .deny)
     }
 
+    @Test func assistantToolPolicyAndPerToolExceptions() {
+        let assistant = Assistant(name: "Test")
+        #expect(assistant.toolPermission == nil)
+        #expect(assistant.effectivePermission(for: "read", serverDefault: .deny) == .deny)
+
+        assistant.toolPermission = .ask
+        #expect(assistant.effectivePermission(for: "read", serverDefault: .always) == .ask)
+        assistant.setToolPermissionOverride(.always, for: "read")
+        #expect(assistant.effectivePermission(for: "read", serverDefault: .deny) == .always)
+        assistant.setToolPermissionOverride(nil, for: "read")
+        #expect(assistant.effectivePermission(for: "read", serverDefault: .deny) == .ask)
+    }
+
+    @Test func sessionCopiesAssistantDefaultsAndCanOverrideThem() {
+        let assistant = Assistant(name: "Test")
+        assistant.modelIdentifier = "assistant-model"
+        assistant.toolPermission = .ask
+        assistant.setToolPermissionOverride(.always, for: "read")
+
+        let session = ChatSession(assistant: assistant)
+        #expect(session.modelIdentifier == "assistant-model")
+        #expect(session.toolPermission == .ask)
+        #expect(session.effectivePermission(for: "read", serverDefault: .deny) == .always)
+        #expect(session.effectivePermission(for: "write", serverDefault: .always) == .ask)
+
+        session.modelIdentifier = "chat-model"
+        session.setToolPermissionOverride(.deny, for: "read")
+        #expect(assistant.modelIdentifier == "assistant-model")
+        #expect(assistant.effectivePermission(for: "read", serverDefault: .ask) == .always)
+        #expect(session.effectivePermission(for: "read", serverDefault: .ask) == .deny)
+    }
+
     @Test func setToolPermission() {
         let assistant = Assistant(name: "Test")
 
