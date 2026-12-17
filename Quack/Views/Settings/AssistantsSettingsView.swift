@@ -320,7 +320,7 @@ struct AssistantDetailSheet: View {
                     ModelPicker(
                         selection: modelBinding,
                         profile: profile,
-                        placeholder: "Default (\(profile.defaultModel))"
+                        placeholder: "Automatic"
                     )
                 }
             }
@@ -641,7 +641,9 @@ struct AssistantDetailSheet: View {
     /// The resolved model's capabilities, from the bundled catalog.
     private var resolvedModelConfiguration: InferenceKit.ModelConfiguration {
         guard let profile = resolvedProfile else { return .custom(assistant.modelIdentifier ?? "") }
-        let modelID = assistant.modelIdentifier ?? profile.defaultModel
+        let modelID = assistant.modelIdentifier
+            ?? profile.platform.knownModels(for: profile).first
+            ?? ""
         return providerService.modelConfiguration(id: modelID, for: profile)
     }
 

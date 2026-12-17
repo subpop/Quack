@@ -17,8 +17,7 @@ import SwiftUI
 /// A model selection picker that lists models from the provider's API
 /// (or hardcoded fallbacks) with a "Custom..." option for arbitrary model IDs.
 ///
-/// Used in both `ProviderDetailSheet` (for `ProviderProfile.defaultModel`) and
-/// `ChatInspectorView` (for `ChatSession.modelIdentifier`).
+/// Used in assistant settings and `ChatInspectorView` for model choices.
 struct ModelPicker: View {
     /// The currently selected model identifier.
     @Binding var selection: String

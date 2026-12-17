@@ -124,28 +124,6 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    // MARK: - Model Defaults
-
-    public var defaultModel: String {
-        switch self {
-        case .openAI:    "gpt-4o"
-        case .anthropic: "claude-sonnet-4-20250514"
-        case .mistral:   "mistral-large-latest"
-        case .opencode:  "kimi-k2.7-code"
-        case .ollama:    "llama3.2"
-        case .custom:    ""
-        }
-    }
-
-    // MARK: - Provider-Specific
-
-    public var cachingEnabled: Bool {
-        switch self {
-        case .anthropic: true
-        default: false
-        }
-    }
-
     public var retryMaxAttempts: Int { 3 }
     public var retryBaseDelay: Double { 1.0 }
     public var retryMaxDelay: Double { 30.0 }
@@ -170,7 +148,7 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
 
     // MARK: - Factory
 
-    /// Create a new `ProviderProfile` by copying all preset values.
+    /// Create a new `ProviderProfile` by copying the preset's connection values.
     public func makeProfile(sortOrder: Int) -> ProviderProfile {
         ProviderProfile(
             name: self == .custom ? "New Provider" : displayName,
@@ -178,8 +156,6 @@ public enum ProviderPreset: String, CaseIterable, Identifiable, Sendable {
             sortOrder: sortOrder,
             baseURL: baseURL,
             customHeaders: customHeaders,
-            defaultModel: defaultModel,
-            cachingEnabled: cachingEnabled,
             retryMaxAttempts: retryMaxAttempts,
             retryBaseDelay: retryBaseDelay,
             retryMaxDelay: retryMaxDelay,

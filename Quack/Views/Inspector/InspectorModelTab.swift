@@ -141,7 +141,7 @@ struct InspectorModelTab: View {
     /// The resolved model's capabilities, from the bundled catalog.
     private var resolvedModelConfiguration: InferenceKit.ModelConfiguration {
         let profile = providerService.resolvedProfile(for: session, profiles: profiles)
-        let modelID = session.modelIdentifier ?? profile?.defaultModel ?? ""
+        let modelID = providerService.resolvedModel(for: session, profiles: profiles)
         return providerService.modelConfiguration(id: modelID, for: profile)
     }
 

@@ -41,22 +41,6 @@ struct ProviderPresetTests {
         #expect(ProviderPreset.custom.customHeaders.isEmpty)
     }
 
-    @Test func defaultModels() {
-        #expect(ProviderPreset.openAI.defaultModel == "gpt-4o")
-        #expect(ProviderPreset.anthropic.defaultModel == "claude-sonnet-4-20250514")
-        #expect(ProviderPreset.mistral.defaultModel == "mistral-large-latest")
-        #expect(ProviderPreset.opencode.defaultModel == "kimi-k2.7-code")
-        #expect(ProviderPreset.ollama.defaultModel == "llama3.2")
-        #expect(ProviderPreset.custom.defaultModel == "")
-    }
-
-    @Test func cachingEnabledOnlyForAnthropic() {
-        #expect(ProviderPreset.anthropic.cachingEnabled == true)
-        for preset in ProviderPreset.allCases where preset != .anthropic {
-            #expect(preset.cachingEnabled == false, "Expected caching disabled for \(preset.displayName)")
-        }
-    }
-
     @Test func retryDefaults() {
         for preset in ProviderPreset.allCases {
             #expect(preset.retryMaxAttempts == 3)
@@ -87,8 +71,6 @@ struct ProviderPresetTests {
         #expect(profile.platform == .openAIChatCompletions)
         #expect(profile.sortOrder == 5)
         #expect(profile.baseURL == "https://api.openai.com/v1")
-        #expect(profile.defaultModel == "gpt-4o")
-        #expect(profile.cachingEnabled == false)
         #expect(profile.modelsDevProviderID == "openai")
     }
 
@@ -102,14 +84,8 @@ struct ProviderPresetTests {
         let profile = ProviderPreset.custom.makeProfile(sortOrder: 0)
         #expect(profile.name == "New Provider")
         #expect(profile.baseURL == nil)
-        #expect(profile.defaultModel == "")
         #expect(profile.customHeaders.isEmpty)
         #expect(profile.modelsDevProviderID == nil)
     }
 
-    @Test func makeProfileAnthropicCaching() {
-        let profile = ProviderPreset.anthropic.makeProfile(sortOrder: 1)
-        #expect(profile.cachingEnabled == true)
-        #expect(profile.platform == .anthropicMessages)
-    }
 }

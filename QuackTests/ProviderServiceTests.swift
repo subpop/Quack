@@ -41,14 +41,13 @@ struct ProviderServiceTests {
         #expect(model == "gpt-4o-mini")
     }
 
-    @Test @MainActor func resolvedModelFallsBackToProfile() {
+    @Test @MainActor func resolvedModelFallsBackToCatalog() {
         let service = ProviderService()
-        let profile = ProviderProfile(name: "OpenAI", platform: .openAIChatCompletions, defaultModel: "gpt-4o")
+        let profile = ProviderProfile(name: "Apple Intelligence", platform: .foundationModels)
         let session = ChatSession()
         session.providerID = profile.id
 
-        let model = service.resolvedModel(for: session, profiles: [profile])
-        #expect(model == "gpt-4o")
+        #expect(service.resolvedModel(for: session, profiles: [profile]) == "on-device")
     }
 
     @Test @MainActor func resolvedModelFallsBackToUnknown() {
@@ -217,6 +216,20 @@ struct ProviderServiceTests {
         #expect(options.contextWindowTokens == 200_000)
     }
 
+    @Test @MainActor func promptCachingFollowsProtocolSupport() {
+        let service = ProviderService()
+        let session = ChatSession()
+        let anthropic = ProviderProfile(name: "Anthropic", platform: .anthropicMessages)
+        let openAI = ProviderProfile(name: "OpenAI", platform: .openAIChatCompletions)
+        let model = ModelConfiguration(id: "test-model")
+
+        let anthropicOptions = service.makeGenerationOptions(for: session, profile: anthropic, model: model)
+        let openAIOptions = service.makeGenerationOptions(for: session, profile: openAI, model: model)
+
+        #expect(anthropicOptions.promptCaching != nil)
+        #expect(openAIOptions.promptCaching == nil)
+    }
+
     // MARK: - Effective context window
 
     @Test @MainActor func effectiveContextWindowPrefersSessionOverride() {
@@ -242,9 +255,7 @@ struct ProviderServiceTests {
 
     @Test @MainActor func effectiveContextWindowForOnDeviceModel() {
         let service = ProviderService()
-        let profile = ProviderProfile(
-            name: "Apple Intelligence", platform: .foundationModels, defaultModel: "on-device"
-        )
+        let profile = ProviderProfile(name: "Apple Intelligence", platform: .foundationModels)
         let session = ChatSession()
         session.providerID = profile.id
 

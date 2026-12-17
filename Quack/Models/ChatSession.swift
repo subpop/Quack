@@ -169,12 +169,10 @@ public final class ChatSession {
         messages.sorted { $0.timestamp < $1.timestamp }
     }
 
-    /// Create a new chat session, optionally copying parameters from a provider profile.
+    /// Create a new chat session associated with a provider profile.
     ///
-    /// When a profile is provided, its user-configurable parameters (provider ID,
-    /// model, maxTokens, reasoning effort) are *copied* into the session. From that
-    /// point on, the session's values are independent and can be changed without
-    /// affecting the originating profile.
+    /// The provider ID is copied into the session. Model selection remains a
+    /// session- or assistant-level choice.
     public init(
         title: String = "New Chat",
         profile: ProviderProfile? = nil,
@@ -188,12 +186,10 @@ public final class ChatSession {
         self.isPinned = false
         self.workingDirectory = workingDirectory
 
-        // Copy from profile at creation time. Model options are not copied:
-        // they come from the persona (via the assistant init) or the model's
-        // own catalog defaults.
+        // The profile supplies only the connection identity. Model and
+        // generation options come from the assistant or session.
         if let profile {
             self.providerIDString = profile.id.uuidString
-            self.modelIdentifier = profile.defaultModel
         }
     }
 

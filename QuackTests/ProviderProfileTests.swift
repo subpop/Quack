@@ -9,8 +9,6 @@ struct ProviderProfileTests {
         #expect(profile.platform == .openAIChatCompletions)
         #expect(profile.isEnabled == true)
         #expect(profile.sortOrder == 0)
-        #expect(profile.defaultModel == "")
-        #expect(profile.cachingEnabled == false)
         #expect(profile.retryMaxAttempts == 3)
         #expect(profile.retryBaseDelay == 1.0)
         #expect(profile.retryMaxDelay == 30.0)

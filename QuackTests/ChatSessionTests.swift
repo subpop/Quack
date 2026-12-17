@@ -111,14 +111,12 @@ struct ChatSessionTests {
     @Test func initFromProfile() {
         let profile = ProviderProfile(
             name: "OpenAI",
-            platform: .openAIChatCompletions,
-            defaultModel: "gpt-4o"
+            platform: .openAIChatCompletions
         )
         let session = ChatSession(title: "Test", profile: profile)
         #expect(session.providerID == profile.id)
-        #expect(session.modelIdentifier == "gpt-4o")
-        // Model options are not copied from the profile; they come from the
-        // persona (via the assistant init) or the model's catalog defaults.
+        #expect(session.modelIdentifier == nil)
+        // Model selection and generation options stay on the assistant/session.
         #expect(session.maxTokens == nil)
         #expect(session.reasoningEffort == nil)
     }

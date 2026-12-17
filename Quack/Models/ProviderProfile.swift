@@ -18,8 +18,8 @@ import SwiftUI
 
 /// A user-configured LLM provider profile. Users can add, remove, and duplicate these freely.
 ///
-/// Profiles are typically created from a `ProviderPreset`, which copies all default values
-/// into the profile. From that point on, the profile is independently editable by the user.
+/// Profiles are typically created from a `ProviderPreset`, which copies connection defaults
+/// into the profile. Model selection belongs to assistants and chat sessions.
 /// Multiple profiles can share the same `ProviderPlatform` (e.g., several OpenAI-compatible
 /// endpoints like OpenAI, OpenRouter, Groq, Together, or a custom proxy).
 @Model
@@ -50,23 +50,15 @@ public final class ProviderProfile {
     /// request to this provider.
     public var customHeadersJSON: String?
 
-    // MARK: - Model Defaults
-
-    public var defaultModel: String
-
-    // MARK: - Provider-Specific
-
-    public var cachingEnabled: Bool  // Anthropic prompt caching
-
     // MARK: - Retry Policy
 
     public var retryMaxAttempts: Int
     public var retryBaseDelay: Double
     public var retryMaxDelay: Double
 
-    // MARK: - Pricing
+    // MARK: - Model Catalog Lookup
 
-    /// The models.dev provider ID used for pricing lookups.
+    /// The models.dev provider ID used for model catalog and pricing lookups.
     /// Set from the originating `ProviderPreset` at creation time.
     /// `nil` means no cost estimation is available (e.g. Ollama, custom endpoints).
     public var modelsDevProviderID: String?
@@ -169,8 +161,6 @@ public final class ProviderProfile {
         sortOrder: Int = 0,
         baseURL: String? = nil,
         customHeaders: [String: String] = [:],
-        defaultModel: String = "",
-        cachingEnabled: Bool = false,
         retryMaxAttempts: Int = 3,
         retryBaseDelay: Double = 1.0,
         retryMaxDelay: Double = 30.0,
@@ -186,8 +176,6 @@ public final class ProviderProfile {
         self.sortOrder = sortOrder
         self.baseURL = baseURL
         self.customHeadersJSON = Self.encodeCustomHeaders(customHeaders)
-        self.defaultModel = defaultModel
-        self.cachingEnabled = cachingEnabled
         self.retryMaxAttempts = retryMaxAttempts
         self.retryBaseDelay = retryBaseDelay
         self.retryMaxDelay = retryMaxDelay
@@ -215,8 +203,7 @@ public final class ProviderProfile {
                 name: "Apple Intelligence",
                 platform: .foundationModels,
                 isEnabled: true,
-                sortOrder: 3,
-                defaultModel: "on-device"
+                sortOrder: 3
             ),
         ]
     }
@@ -228,35 +215,30 @@ public final class ProviderProfile {
                 name: "OpenAI",
                 platform: .openAIChatCompletions,
                 sortOrder: 0,
-                baseURL: "https://api.openai.com/v1",
-                defaultModel: "gpt-4o"
+                baseURL: "https://api.openai.com/v1"
             ),
             ProviderProfile(
                 name: "Anthropic",
                 platform: .anthropicMessages,
                 sortOrder: 1,
-                baseURL: "https://api.anthropic.com/v1",
-                defaultModel: "claude-sonnet-4-20250514"
+                baseURL: "https://api.anthropic.com/v1"
             ),
             ProviderProfile(
                 name: "Ollama",
                 platform: .ollama,
                 sortOrder: 2,
-                baseURL: "http://localhost:11434",
-                defaultModel: "llama3.2"
+                baseURL: "http://localhost:11434"
             ),
             ProviderProfile(
                 name: "Apple Intelligence",
                 platform: .foundationModels,
                 isEnabled: true,
-                sortOrder: 3,
-                defaultModel: "on-device"
+                sortOrder: 3
             ),
             ProviderProfile(
                 name: "Google AI",
                 platform: .geminiGenerateContent,
-                sortOrder: 4,
-                defaultModel: "gemini-2.5-flash"
+                sortOrder: 4
             ),
         ]
     }

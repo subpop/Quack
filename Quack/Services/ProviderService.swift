@@ -39,8 +39,9 @@ public final class ProviderService: ProviderServiceProtocol {
 
     /// Resolve the effective model identifier for a chat session.
     public func resolvedModel(for session: ChatSession, profiles: [ProviderProfile]) -> String {
-        if let model = session.modelIdentifier { return model }
-        return resolvedProfile(for: session, profiles: profiles)?.defaultModel ?? "unknown"
+        if let model = session.modelIdentifier, !model.isEmpty { return model }
+        guard let profile = resolvedProfile(for: session, profiles: profiles) else { return "unknown" }
+        return profile.platform.knownModels(for: profile).first ?? "unknown"
     }
 
     /// Fallback profile when the session has no provider set.
@@ -92,7 +93,7 @@ public final class ProviderService: ProviderServiceProtocol {
             return override
         }
         let profile = resolvedProfile(for: session, profiles: profiles)
-        let modelID = session.modelIdentifier ?? profile?.defaultModel ?? ""
+        let modelID = resolvedModel(for: session, profiles: profiles)
         return modelConfiguration(id: modelID, for: profile).contextWindowTokens
     }
 
@@ -113,7 +114,7 @@ public final class ProviderService: ProviderServiceProtocol {
             return nil
         }
 
-        let modelID = session.modelIdentifier ?? profile.defaultModel
+        let modelID = resolvedModel(for: session, profiles: profiles)
         let model = modelConfiguration(id: modelID, for: profile)
 
         let apiKey: String?
@@ -146,7 +147,7 @@ public final class ProviderService: ProviderServiceProtocol {
     }
 
     /// Build generation options for a session, combining session-level
-    /// settings, profile defaults, and the resolved model's capabilities.
+    /// settings and the resolved model's capabilities.
     public func makeGenerationOptions(
         for session: ChatSession,
         profile: ProviderProfile,
@@ -190,7 +191,7 @@ public final class ProviderService: ProviderServiceProtocol {
         } else {
             options.contextWindowTokens = model.contextWindowTokens
         }
-        if profile.cachingEnabled && profile.platform.supportsCaching {
+        if profile.platform.supportsCaching {
             options.promptCaching = PromptCaching()
         }
         return options
@@ -236,7 +237,7 @@ public final class ProviderService: ProviderServiceProtocol {
             return
         }
 
-        let model = session.modelIdentifier ?? profile.defaultModel
+        let model = resolvedModel(for: session, profiles: profiles)
         try await mlxModelService.loadModel(id: model)
     }
 
