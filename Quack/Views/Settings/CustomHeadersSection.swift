@@ -17,59 +17,105 @@ import SwiftUI
 /// Edits the custom HTTP headers sent with every request to a provider.
 struct CustomHeadersSection: View {
     @Binding var headers: [String: String]
-    @State private var newKey = ""
-    @State private var newValue = ""
+    @State private var draftHeaders: [HeaderDraft]
+    @FocusState private var focusedField: Field?
+
+    private struct HeaderDraft: Identifiable {
+        let id = UUID()
+        var key: String = ""
+        var value: String = ""
+        var savedKey: String?
+    }
+
+    private enum Field: Hashable {
+        case key(UUID)
+        case value(UUID)
+
+        var id: UUID {
+            switch self {
+            case .key(let id), .value(let id): id
+            }
+        }
+    }
+
+    init(headers: Binding<[String: String]>) {
+        _headers = headers
+        _draftHeaders = State(initialValue: headers.wrappedValue.keys.sorted().map { key in
+            HeaderDraft(key: key, value: headers.wrappedValue[key] ?? "", savedKey: key)
+        })
+    }
 
     var body: some View {
         Section {
-            ForEach(headers.keys.sorted(), id: \.self) { key in
-                HeaderRow(
-                    name: key,
-                    value: Binding(
-                        get: { headers[key] ?? "" },
-                        set: { headers[key] = $0 }
-                    ),
-                    onRemove: { headers.removeValue(forKey: key) }
-                )
+            ForEach($draftHeaders) { $header in
+                HStack {
+                    TextField("", text: $header.key, prompt: Text("NAME"))
+                        .focused($focusedField, equals: .key(header.id))
+                        .frame(maxWidth: .infinity)
+                    Text("=")
+                        .foregroundStyle(.secondary)
+                    TextField("", text: $header.value, prompt: Text("VALUE"))
+                        .focused($focusedField, equals: .value(header.id))
+                        .frame(maxWidth: .infinity)
+
+                    Button("Remove", systemImage: "minus.circle.fill", role: .destructive) {
+                        if let savedKey = header.savedKey {
+                            headers.removeValue(forKey: savedKey)
+                        }
+                        draftHeaders.removeAll { $0.id == header.id }
+                    }
+                    .buttonStyle(.borderless)
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.red)
+                }
+                .font(.system(.body, design: .monospaced))
             }
 
-            HStack {
-                TextField("Header", text: $newKey)
-                TextField("Value", text: $newValue)
-                Button("Add", systemImage: "plus") {
-                    let key = newKey.trimmingCharacters(in: .whitespaces)
-                    guard !key.isEmpty else { return }
-                    headers[key] = newValue
-                    newKey = ""
-                    newValue = ""
-                }
-                .disabled(newKey.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button("Add Header", systemImage: "plus") {
+                draftHeaders.append(HeaderDraft())
             }
+            .buttonStyle(.borderless)
         } header: {
             Text("Custom Headers")
         } footer: {
             Text("Sent with every request to this provider. Use \(ProviderProfile.sessionIDPlaceholder) in a value to send the chat session ID, so servers can track multi-turn sessions.")
         }
-    }
-}
-
-/// A single custom header row: a read-only name, an editable value, and a
-/// remove button. Renaming is delete-and-re-add.
-private struct HeaderRow: View {
-    let name: String
-    @Binding var value: String
-    let onRemove: () -> Void
-
-    var body: some View {
-        LabeledContent(name) {
-            HStack {
-                TextField("Value", text: $value)
-                    .multilineTextAlignment(.trailing)
-
-                Button("Remove", systemImage: "minus.circle.fill", role: .destructive, action: onRemove)
-                    .buttonStyle(.borderless)
-                    .labelStyle(.iconOnly)
+        .onChange(of: focusedField) { oldValue, newValue in
+            if let oldValue, oldValue != newValue {
+                saveHeader(id: oldValue.id)
+            }
+        }
+        .onDisappear {
+            for id in draftHeaders.map(\.id) {
+                saveHeader(id: id)
             }
         }
     }
+
+    private func saveHeader(id: UUID) {
+        guard let index = draftHeaders.firstIndex(where: { $0.id == id }) else { return }
+        let key = draftHeaders[index].key.trimmingCharacters(in: .whitespaces)
+        let value = draftHeaders[index].value
+        guard !key.isEmpty, !value.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+
+        if let savedKey = draftHeaders[index].savedKey, savedKey != key {
+            headers.removeValue(forKey: savedKey)
+        }
+        headers[key] = value
+        draftHeaders[index].savedKey = key
+        draftHeaders.removeAll { $0.id != id && $0.savedKey == key }
+    }
+}
+
+#Preview("Custom Headers") {
+    @Previewable @State var headers = [
+        "X-Client": "Quack",
+        "X-Session-ID": ProviderProfile.sessionIDPlaceholder
+    ]
+
+    Form {
+        CustomHeadersSection(headers: $headers)
+    }
+    .formStyle(.grouped)
+    .frame(width: 500, height: 400)
 }
