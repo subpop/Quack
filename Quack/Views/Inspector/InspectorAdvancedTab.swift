@@ -14,44 +14,54 @@
 
 import SwiftUI
 import SwiftData
+import InferenceKit
 
-/// Displays context management settings (context window, compaction threshold,
-/// max messages) and skills toggles.
-struct InspectorContextTab: View {
+/// Displays advanced sampling, tool-use, and context management settings.
+struct InspectorAdvancedTab: View {
     @Bindable var session: ChatSession
 
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.skillService) private var skillService
     @Environment(\.providerService) private var providerService
     @Query(sort: \ProviderProfile.sortOrder) private var profiles: [ProviderProfile]
 
     var body: some View {
         Form {
-            contextSection
-            skillsSection
-        }
-        .formStyle(.grouped)
-    }
-
-    // MARK: - Skills Section
-
-    private var skillsSection: some View {
-        Section("Skills") {
-            let discovered = skillService.discoveredSkills
-
-            if discovered.isEmpty {
-                Text("No skills available.")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            } else {
-                ForEach(discovered) { skill in
-                    Toggle(
-                        skill.name,
-                        isOn: alwaysEnabledSkillBinding(for: skill.name)
-                    )
+            if resolvedModelConfiguration.supportsTemperature != false {
+                Section("Sampling") {
+                    LabeledContent {
+                        Slider(value: temperatureBinding, in: 0...2, step: 0.1)
+                        if session.temperature != nil {
+                            Button("Use Provider Setting", systemImage: "arrow.counterclockwise") {
+                                session.temperature = nil
+                                save()
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                        }
+                    } label: {
+                        Text("Temperature")
+                        Text("Controls randomness of responses.")
+                    }
                 }
             }
+
+            Section("Tool Use") {
+                LabeledContent {
+                    TextField("", value: $session.maxToolRounds, format: .number, prompt: Text("10"))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 100)
+                        .onChange(of: session.maxToolRounds) { save() }
+                } label: {
+                    Text("Max Tool Rounds")
+                    Text("Tool-calling iterations per response.")
+                }
+            }
+
+            contextSection
         }
+        .formStyle(.grouped)
+        .controlSize(.small)
+        .font(.subheadline)
     }
 
     // MARK: - Context Management Section
@@ -80,14 +90,12 @@ struct InspectorContextTab: View {
                     step: 0.05
                 )
                 if session.compactionThreshold != nil {
-                    Button {
+                    Button("Use Automatic Threshold", systemImage: "arrow.counterclockwise") {
                         session.compactionThreshold = nil
                         save()
-                    } label: {
-                        Image(systemName: "arrow.counterclockwise")
                     }
+                    .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .help("Reset to default")
                 }
             }, label: {
                 Text("Compaction Threshold")
@@ -119,6 +127,12 @@ struct InspectorContextTab: View {
         providerService.effectiveContextWindow(for: session, profiles: profiles)
     }
 
+    private var resolvedModelConfiguration: InferenceKit.ModelConfiguration {
+        let profile = providerService.resolvedProfile(for: session, profiles: profiles)
+        let modelID = providerService.resolvedModel(for: session, profiles: profiles)
+        return providerService.modelConfiguration(id: modelID, for: profile)
+    }
+
     private var effectiveContextDescription: String {
         if let context = effectiveContext {
             let source = (session.contextWindowTokens ?? 0) > 0 ? "session override" : "model limit"
@@ -137,21 +151,10 @@ struct InspectorContextTab: View {
 
     // MARK: - Bindings
 
-    private func alwaysEnabledSkillBinding(for skillName: String) -> Binding<Bool> {
+    private var temperatureBinding: Binding<Double> {
         Binding(
-            get: {
-                session.alwaysEnabledSkillNames?.contains(skillName) ?? false
-            },
-            set: { isEnabled in
-                var names = session.alwaysEnabledSkillNames ?? []
-                if isEnabled {
-                    if !names.contains(skillName) { names.append(skillName) }
-                } else {
-                    names.removeAll { $0 == skillName }
-                }
-                session.alwaysEnabledSkillNames = names.isEmpty ? nil : names
-                save()
-            }
+            get: { session.temperature ?? 1.0 },
+            set: { session.temperature = $0; save() }
         )
     }
 
@@ -174,7 +177,7 @@ struct InspectorContextTab: View {
     let container = PreviewSupport.container
     let data = PreviewSupport.seed(container)
 
-    InspectorContextTab(session: data.session)
+    InspectorAdvancedTab(session: data.session)
         .previewEnvironment(container: container)
         .frame(width: 320, height: 400)
 }

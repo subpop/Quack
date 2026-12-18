@@ -24,7 +24,7 @@ public final class ChatSession {
     public var isArchived: Bool
     public var isPinned: Bool
 
-    // Per-session overrides (nil = use global default)
+    // Session-specific settings, copied from the assistant at creation.
     /// The UUID of the ProviderProfile to use for this session, stored as a string.
     public var providerIDString: String?
     public var modelIdentifier: String?
@@ -58,7 +58,7 @@ public final class ChatSession {
 
     /// Per-tool permission overrides for this session.
     /// JSON-encoded `[String: String]` mapping tool name -> ToolPermission raw value.
-    /// nil means "use the server-level default for all tools."
+    /// nil means "use the session policy or each tool's default."
     public var toolPermissionOverridesJSON: String?
 
     /// Nil inherits the default configured for each tool or MCP server.
@@ -129,7 +129,7 @@ public final class ChatSession {
     }
 
     /// Per-tool permission overrides. Key is the tool name, value is the permission.
-    /// Returns nil if no overrides are set (use server defaults for everything).
+    /// Returns nil if no per-tool overrides are set.
     public var toolPermissionOverrides: [String: ToolPermission]? {
         get {
             guard let json = toolPermissionOverridesJSON,
@@ -167,8 +167,51 @@ public final class ChatSession {
         toolPermissionOverrides = overrides.isEmpty ? nil : overrides
     }
 
+    public func selectProvider(_ id: UUID?) {
+        if providerID != id {
+            modelIdentifier = nil
+        }
+        providerID = id
+    }
+
+    /// Whether assistant-derived settings differ from this assistant's current values.
+    public func differsFromAssistant(_ assistant: Assistant) -> Bool {
+        providerID != assistant.providerID
+            || modelIdentifier != assistant.modelIdentifier
+            || systemPrompt != assistant.systemPrompt
+            || temperature != assistant.temperature
+            || maxTokens != assistant.maxTokens
+            || reasoningEffort != assistant.reasoningEffort
+            || compactionThreshold != assistant.compactionThreshold
+            || maxMessages != assistant.maxMessages
+            || maxToolRounds != assistant.maxToolRounds
+            || Set(enabledMCPServerIDs ?? []) != Set(assistant.enabledMCPServerIDs ?? [])
+            || Set(enabledBuiltInToolIDs ?? []) != Set(assistant.enabledBuiltInToolIDs ?? [])
+            || Set(alwaysEnabledSkillNames ?? []) != Set(assistant.alwaysEnabledSkillNames ?? [])
+            || toolPermission != assistant.toolPermission
+            || (toolPermissionOverrides ?? [:]) != (assistant.toolPermissionDefaults ?? [:])
+    }
+
+    /// Copy the assistant's current defaults into this chat without changing chat-only settings.
+    public func restoreFromAssistant(_ assistant: Assistant) {
+        providerIDString = assistant.providerIDString
+        modelIdentifier = assistant.modelIdentifier
+        systemPrompt = assistant.systemPrompt
+        temperature = assistant.temperature
+        maxTokens = assistant.maxTokens
+        reasoningEffort = assistant.reasoningEffort
+        compactionThreshold = assistant.compactionThreshold
+        maxMessages = assistant.maxMessages
+        maxToolRounds = assistant.maxToolRounds
+        enabledMCPServerIDsRaw = assistant.enabledMCPServerIDsRaw
+        enabledBuiltInToolIDsRaw = assistant.enabledBuiltInToolIDsRaw
+        alwaysEnabledSkillNamesRaw = assistant.alwaysEnabledSkillNamesRaw
+        toolPermissionRaw = assistant.toolPermissionRaw
+        toolPermissionOverridesJSON = assistant.toolPermissionDefaultsJSON
+    }
+
     /// Set a per-tool permission override for this session.
-    /// Pass nil to clear the override and use the server default.
+    /// Pass nil to clear the override and use the session policy or server default.
     public func setToolPermission(_ permission: ToolPermission?, for toolName: String, serverDefault: ToolPermission) {
         var overrides = toolPermissionOverrides ?? [:]
         if let permission, permission != serverDefault {

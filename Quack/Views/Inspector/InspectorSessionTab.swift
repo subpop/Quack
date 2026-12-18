@@ -19,6 +19,7 @@ import UniformTypeIdentifiers
 /// Displays session statistics including token counts, a distribution bar, and estimated cost.
 struct InspectorSessionTab: View {
     @Bindable var session: ChatSession
+    let assistant: Assistant?
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.providerService) private var providerService
@@ -29,6 +30,39 @@ struct InspectorSessionTab: View {
 
     var body: some View {
         Form {
+            Section("Assistant") {
+                if let assistant {
+                    VStack(alignment: .leading) {
+                        HStack {
+                            Label(assistant.name, systemImage: assistant.resolvedIcon)
+                            Spacer()
+                            if session.differsFromAssistant(assistant) {
+                                Button("", systemImage: "arrow.uturn.backward") {
+                                    session.restoreFromAssistant(assistant)
+                                    try? modelContext.save()
+                                }
+                                .buttonStyle(.borderless)
+                                .foregroundStyle(.secondary)
+                                .help("Replace this chat's settings with \(assistant.name)'s current settings")
+                            }
+                        }
+                        if session.differsFromAssistant(assistant) {
+                            HStack {
+                                Text("This chat’s settings differ from the assistant. You can restore the assistant’s current settings.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } else if session.assistantID != nil {
+                    Text("Original assistant no longer available")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("No assistant")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             workingDirectorySection
 
             Section("Session") {
@@ -351,7 +385,7 @@ struct SessionStats: Equatable {
     let container = PreviewSupport.container
     let data = PreviewSupport.seed(container)
 
-    InspectorSessionTab(session: data.session)
+    InspectorSessionTab(session: data.session, assistant: data.assistants.first)
         .previewEnvironment(container: container)
         .frame(width: 320, height: 500)
 }

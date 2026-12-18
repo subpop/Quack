@@ -16,8 +16,7 @@ import SwiftUI
 import SwiftData
 import InferenceKit
 
-/// Displays model selection (provider and model pickers) and inference parameters
-/// (temperature, max tokens, reasoning effort, max tool rounds).
+/// Displays this chat's provider, model, and primary generation settings.
 struct InspectorModelTab: View {
     @Bindable var session: ChatSession
 
@@ -31,6 +30,8 @@ struct InspectorModelTab: View {
             parametersSection
         }
         .formStyle(.grouped)
+        .controlSize(.small)
+        .font(.subheadline)
     }
 
     // MARK: - Model Section
@@ -40,7 +41,7 @@ struct InspectorModelTab: View {
             let fallback = providerService.fallbackProfile(from: profiles)
 
             Picker("Provider", selection: providerBinding) {
-                Text("Default (\(fallback?.name ?? "None"))")
+                Text("Automatic (\(fallback?.name ?? "None"))")
                     .tag(nil as UUID?)
                 Divider()
                 ForEach(profiles.filter(\.isEnabled)) { profile in
@@ -54,7 +55,7 @@ struct InspectorModelTab: View {
                 ModelPicker(
                     selection: modelBinding,
                     profile: effectiveProfile,
-                    placeholder: "Default (\(providerService.resolvedModel(for: session, profiles: profiles)))"
+                    placeholder: "Automatic (\(providerService.resolvedModel(for: session, profiles: profiles)))"
                 )
             }
         }
@@ -63,31 +64,7 @@ struct InspectorModelTab: View {
     // MARK: - Parameters Section
 
     private var parametersSection: some View {
-        Section("Parameters") {
-            // Temperature
-            if resolvedModelConfiguration.supportsTemperature != false {
-                LabeledContent(content: {
-                    Slider(
-                        value: temperatureBinding,
-                        in: 0...2,
-                        step: 0.1
-                    )
-                    if session.temperature != nil {
-                        Button {
-                            session.temperature = nil
-                            save()
-                        } label: {
-                            Image(systemName: "arrow.counterclockwise")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Reset to default")
-                    }
-                }, label: {
-                    Text("Temperature")
-                    Text("Controls randomness of responses.")
-                })
-            }
-
+        Section("Response") {
             // Max Tokens
             LabeledContent(content: {
                 TextField(
@@ -117,22 +94,6 @@ struct InspectorModelTab: View {
                     capability: resolvedModelConfiguration.thinking
                 )
             }
-
-            // Max Tool Rounds
-            LabeledContent(content: {
-                TextField(
-                    "",
-                    value: $session.maxToolRounds,
-                    format: .number,
-                    prompt: Text("10")
-                )
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 100)
-                .onChange(of: session.maxToolRounds) { save() }
-            }, label: {
-                Text("Max Tool Rounds")
-                Text("Tool-calling iterations per response.")
-            })
         }
     }
 
@@ -168,7 +129,7 @@ struct InspectorModelTab: View {
         Binding(
             get: { session.providerID },
             set: { newValue in
-                session.providerID = newValue
+                session.selectProvider(newValue)
                 save()
             }
         )
@@ -179,16 +140,6 @@ struct InspectorModelTab: View {
             get: { session.modelIdentifier ?? "" },
             set: { newValue in
                 session.modelIdentifier = newValue.isEmpty ? nil : newValue
-                save()
-            }
-        )
-    }
-
-    private var temperatureBinding: Binding<Double> {
-        Binding(
-            get: { session.temperature ?? 1.0 },
-            set: { newValue in
-                session.temperature = newValue
                 save()
             }
         )

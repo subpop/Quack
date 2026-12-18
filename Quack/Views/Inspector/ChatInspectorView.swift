@@ -13,34 +13,38 @@
 // limitations under the License.
 
 import SwiftUI
+import SwiftData
 
 /// The tabs available in the chat inspector, displayed as an icon-only segmented control.
 enum ChatInspectorTab: String, CaseIterable, Identifiable, InspectorTabItem {
-    case session
-    case model
+    case overview
+    case generation
     case prompt
     case tools
-    case context
+    case skills
+    case advanced
 
     nonisolated var id: String { rawValue }
 
     nonisolated var icon: String {
         switch self {
-        case .session: "chart.bar.fill"
-        case .model: "cpu"
+        case .overview: "chart.bar.fill"
+        case .generation: "cpu"
         case .prompt: "text.quote"
         case .tools: "wrench.and.screwdriver"
-        case .context: "brain"
+        case .skills: "sparkles"
+        case .advanced: "gearshape"
         }
     }
 
     nonisolated var label: String {
         switch self {
-        case .session: "Session"
-        case .model: "Model & Parameters"
-        case .prompt: "System Prompt"
+        case .overview: "Overview"
+        case .generation: "Generation"
+        case .prompt: "Prompt"
         case .tools: "Tools"
-        case .context: "Context & Skills"
+        case .skills: "Skills"
+        case .advanced: "Advanced"
         }
     }
 }
@@ -49,16 +53,19 @@ enum ChatInspectorTab: String, CaseIterable, Identifiable, InspectorTabItem {
 /// Xcode-style icon-only segmented tabs.
 struct ChatInspectorView: View {
     @Bindable var session: ChatSession
+    @Query private var assistants: [Assistant]
 
-    @State private var selectedTab: ChatInspectorTab = .session
+    @State private var selectedTab: ChatInspectorTab = .overview
+
+    private var originatingAssistant: Assistant? {
+        assistants.first { $0.id == session.assistantID }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             InspectorTabBar(selection: $selectedTab, tabs: ChatInspectorTab.allCases)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
-
-            Divider()
 
             tabContent
         }
@@ -70,16 +77,18 @@ struct ChatInspectorView: View {
     @ViewBuilder
     private var tabContent: some View {
         switch selectedTab {
-        case .session:
-            InspectorSessionTab(session: session)
-        case .model:
+        case .overview:
+            InspectorSessionTab(session: session, assistant: originatingAssistant)
+        case .generation:
             InspectorModelTab(session: session)
         case .prompt:
             InspectorPromptTab(session: session)
         case .tools:
             InspectorToolsTab(session: session)
-        case .context:
-            InspectorContextTab(session: session)
+        case .skills:
+            InspectorSkillsTab(session: session)
+        case .advanced:
+            InspectorAdvancedTab(session: session)
         }
     }
 }

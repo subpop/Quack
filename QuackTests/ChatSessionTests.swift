@@ -120,4 +120,77 @@ struct ChatSessionTests {
         #expect(session.maxTokens == nil)
         #expect(session.reasoningEffort == nil)
     }
+
+    @Test func providerChangeClearsIncompatibleModel() {
+        let session = ChatSession()
+        let provider = UUID()
+        session.selectProvider(provider)
+        session.modelIdentifier = "model-a"
+        session.selectProvider(provider)
+        #expect(session.modelIdentifier == "model-a")
+
+        session.selectProvider(UUID())
+        #expect(session.modelIdentifier == nil)
+    }
+
+    @Test func restoringAssistantCopiesCurrentValuesWithoutLinking() {
+        let assistant = Assistant(name: "Coder", systemPrompt: "First prompt")
+        assistant.providerID = UUID()
+        assistant.modelIdentifier = "model-a"
+        assistant.temperature = 0.3
+        assistant.maxTokens = 2048
+        assistant.reasoningEffort = "low"
+        assistant.compactionThreshold = 0.8
+        assistant.maxMessages = 12
+        assistant.maxToolRounds = 3
+        assistant.enabledMCPServerIDs = [UUID()]
+        assistant.enabledBuiltInToolIDs = ["builtin-read_file"]
+        assistant.alwaysEnabledSkillNames = ["code"]
+        assistant.toolPermission = .ask
+        assistant.setToolPermissionOverride(.always, for: "builtin-read_file")
+
+        let session = ChatSession(assistant: assistant)
+        #expect(!session.differsFromAssistant(assistant))
+        session.contextWindowTokens = 32_000
+        #expect(!session.differsFromAssistant(assistant))
+        session.selectProvider(UUID())
+        session.systemPrompt = "Chat prompt"
+        session.maxTokens = nil
+        session.reasoningEffort = nil
+        session.compactionThreshold = nil
+        session.maxMessages = nil
+        session.maxToolRounds = nil
+        session.enabledMCPServerIDs = []
+        session.enabledBuiltInToolIDs = []
+        session.alwaysEnabledSkillNames = []
+        session.toolPermission = .deny
+        session.setToolPermissionOverride(nil, for: "builtin-read_file")
+        assistant.modelIdentifier = "model-b"
+        assistant.temperature = 0.5
+        assistant.alwaysEnabledSkillNames = ["review"]
+
+        #expect(session.modelIdentifier == nil)
+        #expect(session.differsFromAssistant(assistant))
+        session.restoreFromAssistant(assistant)
+        #expect(!session.differsFromAssistant(assistant))
+        #expect(session.providerID == assistant.providerID)
+        #expect(session.modelIdentifier == "model-b")
+        #expect(session.systemPrompt == "First prompt")
+        #expect(session.temperature == 0.5)
+        #expect(session.maxTokens == 2048)
+        #expect(session.reasoningEffort == "low")
+        #expect(session.compactionThreshold == 0.8)
+        #expect(session.maxMessages == 12)
+        #expect(session.maxToolRounds == 3)
+        #expect(session.enabledMCPServerIDs == assistant.enabledMCPServerIDs)
+        #expect(session.enabledBuiltInToolIDs == ["builtin-read_file"])
+        #expect(session.alwaysEnabledSkillNames == ["review"])
+        #expect(session.toolPermission == .ask)
+        #expect(session.effectivePermission(for: "builtin-read_file", serverDefault: .deny) == .always)
+        #expect(session.contextWindowTokens == 32_000)
+
+        assistant.modelIdentifier = "model-c"
+        #expect(session.modelIdentifier == "model-b")
+        #expect(session.differsFromAssistant(assistant))
+    }
 }
