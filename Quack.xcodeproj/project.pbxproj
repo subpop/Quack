@@ -7,14 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3B66E5DB30D5A50D0061901F /* MCPKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3B66E5DA30D5A50D0061901F /* MCPKit */; };
+		3B66E5DE30D5A5650061901F /* InferenceKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3B66E5DD30D5A5650061901F /* InferenceKit */; };
+		3B66E5E030D5A5650061901F /* InferenceKitFoundationModels in Frameworks */ = {isa = PBXBuildFile; productRef = 3B66E5DF30D5A5650061901F /* InferenceKitFoundationModels */; };
+		3B66E5E230D5A5650061901F /* InferenceKitMLX in Frameworks */ = {isa = PBXBuildFile; productRef = 3B66E5E130D5A5650061901F /* InferenceKitMLX */; };
 		3BA00002300000000000F002 /* Markdown in Frameworks */ = {isa = PBXBuildFile; productRef = 3BA00012300000000000F012 /* Markdown */; };
 		3BA00004300000000000F004 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 3BA00014300000000000F014 /* Sparkle */; };
-		3BPKF0013000000000000BF1 /* InferenceKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0013000000000000PD1 /* InferenceKit */; };
-		3BPKF0023000000000000BF2 /* InferenceKitMLX in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0023000000000000PD2 /* InferenceKitMLX */; };
-		3BPKF0033000000000000BF3 /* InferenceKitFoundationModels in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0033000000000000PD3 /* InferenceKitFoundationModels */; };
-		3BPKF0043000000000000BF4 /* MCPKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0043000000000000PD4 /* MCPKit */; };
-		3BPKF0053000000000000BF5 /* JSONRPCKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0053000000000000PD5 /* JSONRPCKit */; };
-		3BPKF0063000000000000BF6 /* InferenceKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BPKP0063000000000000PD6 /* InferenceKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -53,7 +51,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3BPKF0063000000000000BF6 /* InferenceKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -61,13 +58,12 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3B66E5E030D5A5650061901F /* InferenceKitFoundationModels in Frameworks */,
 				3BA00002300000000000F002 /* Markdown in Frameworks */,
 				3BA00004300000000000F004 /* Sparkle in Frameworks */,
-				3BPKF0013000000000000BF1 /* InferenceKit in Frameworks */,
-				3BPKF0023000000000000BF2 /* InferenceKitMLX in Frameworks */,
-				3BPKF0033000000000000BF3 /* InferenceKitFoundationModels in Frameworks */,
-				3BPKF0043000000000000BF4 /* MCPKit in Frameworks */,
-				3BPKF0053000000000000BF5 /* JSONRPCKit in Frameworks */,
+				3B66E5E230D5A5650061901F /* InferenceKitMLX in Frameworks */,
+				3B66E5DB30D5A50D0061901F /* MCPKit in Frameworks */,
+				3B66E5DE30D5A5650061901F /* InferenceKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -116,7 +112,6 @@
 			);
 			name = QuackTests;
 			packageProductDependencies = (
-				3BPKP0063000000000000PD6 /* InferenceKit */,
 			);
 			productName = QuackTests;
 			productReference = 3B5852F32F9004380044E307 /* QuackTests.xctest */;
@@ -142,11 +137,10 @@
 			packageProductDependencies = (
 				3BA00012300000000000F012 /* Markdown */,
 				3BA00014300000000000F014 /* Sparkle */,
-				3BPKP0013000000000000PD1 /* InferenceKit */,
-				3BPKP0023000000000000PD2 /* InferenceKitMLX */,
-				3BPKP0033000000000000PD3 /* InferenceKitFoundationModels */,
-				3BPKP0043000000000000PD4 /* MCPKit */,
-				3BPKP0053000000000000PD5 /* JSONRPCKit */,
+				3B66E5DA30D5A50D0061901F /* MCPKit */,
+				3B66E5DD30D5A5650061901F /* InferenceKit */,
+				3B66E5DF30D5A5650061901F /* InferenceKitFoundationModels */,
+				3B66E5E130D5A5650061901F /* InferenceKitMLX */,
 			);
 			productName = Quack;
 			productReference = 3B84807F2F730847000F16F0 /* Quack.app */;
@@ -182,9 +176,8 @@
 			packageReferences = (
 				3BA00022300000000000F022 /* XCRemoteSwiftPackageReference "swift-markdown" */,
 				3BA00023300000000000F023 /* XCRemoteSwiftPackageReference "Sparkle" */,
-				3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */,
-				3BPKG0023000000000000PK2 /* XCLocalSwiftPackageReference "../MCPKit" */,
-				3BPKG0033000000000000PK3 /* XCRemoteSwiftPackageReference "JSONRPCKit" */,
+				3B66E5D930D5A50D0061901F /* XCRemoteSwiftPackageReference "MCPKit" */,
+				3B66E5DC30D5A5650061901F /* XCRemoteSwiftPackageReference "InferenceKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 3B8480802F730847000F16F0 /* Products */;
@@ -530,18 +523,23 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-		3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../InferenceKit;
-		};
-		3BPKG0023000000000000PK2 /* XCLocalSwiftPackageReference "../MCPKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../MCPKit;
-		};
-/* End XCLocalSwiftPackageReference section */
-
 /* Begin XCRemoteSwiftPackageReference section */
+		3B66E5D930D5A50D0061901F /* XCRemoteSwiftPackageReference "MCPKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/subpop/MCPKit";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+		3B66E5DC30D5A5650061901F /* XCRemoteSwiftPackageReference "InferenceKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/subpop/InferenceKit";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
 		3BA00022300000000000F022 /* XCRemoteSwiftPackageReference "swift-markdown" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/swiftlang/swift-markdown.git";
@@ -558,17 +556,29 @@
 				minimumVersion = 2.6.0;
 			};
 		};
-		3BPKG0033000000000000PK3 /* XCRemoteSwiftPackageReference "JSONRPCKit" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/subpop/JSONRPCKit.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		3B66E5DA30D5A50D0061901F /* MCPKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3B66E5D930D5A50D0061901F /* XCRemoteSwiftPackageReference "MCPKit" */;
+			productName = MCPKit;
+		};
+		3B66E5DD30D5A5650061901F /* InferenceKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3B66E5DC30D5A5650061901F /* XCRemoteSwiftPackageReference "InferenceKit" */;
+			productName = InferenceKit;
+		};
+		3B66E5DF30D5A5650061901F /* InferenceKitFoundationModels */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3B66E5DC30D5A5650061901F /* XCRemoteSwiftPackageReference "InferenceKit" */;
+			productName = InferenceKitFoundationModels;
+		};
+		3B66E5E130D5A5650061901F /* InferenceKitMLX */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3B66E5DC30D5A5650061901F /* XCRemoteSwiftPackageReference "InferenceKit" */;
+			productName = InferenceKitMLX;
+		};
 		3BA00012300000000000F012 /* Markdown */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 3BA00022300000000000F022 /* XCRemoteSwiftPackageReference "swift-markdown" */;
@@ -578,36 +588,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 3BA00023300000000000F023 /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;
-		};
-		3BPKP0013000000000000PD1 /* InferenceKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */;
-			productName = InferenceKit;
-		};
-		3BPKP0023000000000000PD2 /* InferenceKitMLX */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */;
-			productName = InferenceKitMLX;
-		};
-		3BPKP0033000000000000PD3 /* InferenceKitFoundationModels */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */;
-			productName = InferenceKitFoundationModels;
-		};
-		3BPKP0043000000000000PD4 /* MCPKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BPKG0023000000000000PK2 /* XCLocalSwiftPackageReference "../MCPKit" */;
-			productName = MCPKit;
-		};
-		3BPKP0053000000000000PD5 /* JSONRPCKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BPKG0033000000000000PK3 /* XCRemoteSwiftPackageReference "JSONRPCKit" */;
-			productName = JSONRPCKit;
-		};
-		3BPKP0063000000000000PD6 /* InferenceKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3BPKG0013000000000000PK1 /* XCLocalSwiftPackageReference "../InferenceKit" */;
-			productName = InferenceKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
