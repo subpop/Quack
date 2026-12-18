@@ -185,20 +185,26 @@ struct MCPServerDetailSheet: View {
             }
 
             // MARK: - Advanced
-            Section("Advanced"){
-                LabeledContent("Initialization timeout (seconds)") {
-                    TextField("", value: $server.initializationTimeout, format: .number)
+            Section("Advanced") {
+                LabeledContent(content: {
+                    TextField("", value: $server.initializationTimeout, format: .number, prompt: Text("1"))
                         .frame(width: 80)
                         .multilineTextAlignment(.trailing)
                         .onChange(of: server.initializationTimeout) { save() }
-                }
+                }, label: {
+                    Text("Initialization timeout")
+                    Text("Number of seconds to wait for the server to start up.")
+                })
 
-                LabeledContent("Tool Call timeout(seconds)") {
-                    TextField("", value: $server.toolCallTimeout, format: .number)
+                LabeledContent(content: {
+                    TextField("", value: $server.toolCallTimeout, format: .number, prompt: Text("1"))
                         .frame(width: 80)
                         .multilineTextAlignment(.trailing)
                         .onChange(of: server.toolCallTimeout) { save() }
-                }
+                }, label: {
+                    Text("Tool Call timout")
+                    Text("Number of seconds to wait for a tool call to complete.")
+                })
 
                 // Connection error
                 if case .error(let message) = mcpService.state(for: server.id) {
