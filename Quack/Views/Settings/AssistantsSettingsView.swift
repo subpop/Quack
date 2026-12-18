@@ -25,6 +25,19 @@ struct AssistantsSettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker("Default Assistant", selection: defaultAssistantBinding) {
+                    ForEach(assistants) { assistant in
+                        Text(assistant.name).tag(assistant.id as UUID?)
+                    }
+                }
+                .pickerStyle(.menu)
+            } header: {
+                Text("New Conversations")
+            } footer: {
+                Text("New conversations use the default assistant.")
+            }
+
             Section("Assistants") {
                 ForEach(assistants) { assistant in
                     AssistantRow(assistant: assistant)
@@ -38,12 +51,6 @@ struct AssistantsSettingsView: View {
                             }
 
                             Divider()
-
-                            if !assistant.isDefault {
-                                Button("Set as Default") {
-                                    setDefault(assistant)
-                                }
-                            }
 
                             Button("Duplicate") {
                                 duplicate(assistant)
@@ -98,6 +105,18 @@ struct AssistantsSettingsView: View {
     }
 
     // MARK: - Actions
+
+    private var defaultAssistantBinding: Binding<UUID?> {
+        Binding(
+            get: { assistants.first(where: \.isDefault)?.id ?? assistants.first?.id },
+            set: { newValue in
+                guard let newValue,
+                      let assistant = assistants.first(where: { $0.id == newValue })
+                else { return }
+                setDefault(assistant)
+            }
+        )
+    }
 
     private func addAssistant() {
         let assistant = Assistant(
@@ -189,12 +208,6 @@ private struct AssistantRow: View {
             }
 
             Spacer()
-
-            if assistant.isDefault {
-                Text("Default")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
 
             Image(systemName: "chevron.right")
                 .font(.caption)
@@ -299,12 +312,6 @@ struct AssistantDetailSheet: View {
             VStack(alignment: .leading) {
                 Text(assistant.name.isEmpty ? "Untitled" : assistant.name)
                     .font(.headline)
-
-                if assistant.isDefault {
-                    Text("Default Assistant")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
             }
             Spacer()
         }
@@ -355,11 +362,6 @@ struct AssistantDetailSheet: View {
                 Text("System Prompt")
             }
 
-            Section {
-                Toggle("Default Assistant", isOn: defaultBinding)
-            } footer: {
-                Text("New conversations use the default assistant.")
-            }
             }
 
             if tab == .generation {
@@ -705,21 +707,6 @@ struct AssistantDetailSheet: View {
             return tokens.formatted()
         }
         return (resolvedProfile?.platform.defaultMaxTokens ?? 4_096).formatted()
-    }
-
-    private var defaultBinding: Binding<Bool> {
-        Binding(
-            get: { assistant.isDefault },
-            set: { newValue in
-                guard newValue else { return }
-                let descriptor = FetchDescriptor<Assistant>()
-                if let all = try? modelContext.fetch(descriptor) {
-                    for a in all { a.isDefault = false }
-                }
-                assistant.isDefault = true
-                save()
-            }
-        )
     }
 
     private var providerBinding: Binding<UUID?> {
