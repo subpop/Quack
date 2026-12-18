@@ -71,7 +71,7 @@ struct MainView: View {
                 Button {
                     showInspector.toggle()
                 } label: {
-                    Label("Inspector", systemImage: showInspector ? "sidebar.trailing" : "sidebar.trailing")
+                    Label("Inspector", systemImage: "sidebar.trailing")
                 }
                 .help("Toggle Inspector")
                 .disabled(selectedSession == nil)
