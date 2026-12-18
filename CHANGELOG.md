@@ -1,65 +1,29 @@
-## Unreleased
+## 0.3.0 (9) (2026-12-18)
 
-- 🔁 Replaced AgentRunKit with InferenceKit (LLM inference) and MCPKit (MCP
-  transport) as local sibling packages
-- 🏗️ Collapsed the QuackKit framework and QuackInterface package into the
-  app target; Quack is now a single module with no embedded framework
-- 💥 Removed the Vertex AI (Claude) platform; stored profiles are deleted on
-  first launch. Use first-party Anthropic instead
-- 🔌 Provider types are now wire protocols: OpenAI Chat Completions, OpenAI
-  Responses, Anthropic Messages, Gemini generateContent, and Ollama's native
-  API, alongside Apple Intelligence and MLX
-- 💥 Removed the Vertex AI (Gemini) provider; provider profiles are reset on
-  first launch and the built-in Apple Intelligence profile is restored
-- 🔗 Providers can define custom HTTP headers, sent with every request;
-  use `{sessionID}` in a value to send the chat session ID, so gateways can
-  track multi-turn conversations
-- 🔌 Added the OpenCode provider preset, which sends the
-  `x-opencode-session` header the OpenCode Console gateway requires
-- 💥 Removed the Together provider preset
-- ✂️ Presets are now quick-fill templates over plain custom providers —
-  OpenAI, Anthropic, Mistral, OpenCode, Ollama, and a blank Custom tile;
-  the Google Gemini, OpenRouter, and Groq presets are removed (Gemini
-  remains available by configuring the generateContent protocol by hand)
-- 🔑 A provider's API-key requirement is now derived from its wire
-  protocol instead of a stored flag, so it always matches the selected
-  protocol; schema V12 migrates stored profiles in place, preserving
-  keys, headers, and settings
-- 🧠 Reasoning effort now maps to each model's supported thinking
-  configuration (effort levels or token budgets)
-- 🧠 Reasoning pickers offer only the effort levels each model supports,
-  with a "None" option only where reasoning can be turned off; thinking
-  controls are hidden for on-device providers
-- 🌡️ Temperature controls are hidden for reasoning-only models that
-  reject them (OpenAI o-series, GPT-5 and later)
-- 📝 Reasoning and max-token fields show the thinking-token budget each
-  effort level maps to for budget-era models
-- 🧠 Context windows now come from the bundled model catalog instead of a
-  stored per-provider field; models not in the catalog have no context
-  window until one is set per-session, and automatic compaction stays off
-  for those sessions
-- 🎛️ The inspector's Context tab shows the effective context window and
-  offers a per-session override, and the compaction threshold is disabled
-  when the window is unknown
-- 💥 Model options moved off the provider: maximum tokens and reasoning
-  effort live on the persona (stamped into new sessions) and the session
-  inspector, not the provider sheet; schema V13 adds the session context
-  override and V14 drops the provider columns, migrating profiles in place
-- ⚙️ Max output tokens now resolve from the session value, the model's
-  catalog limit, or the protocol default
-- 📦 Ollama requests now pass the effective context window as `num_ctx`,
-  and MLX bounds its KV cache by the same value
-- 🔌 The on-device Apple Intelligence model now appears in model pickers
-  as "on-device" and reports its 4,096-token context and output limits
-- 🐛 Fix the provider sheet's Base Delay placeholder showing 30 instead
-  of the actual default of 1 second
-- 🔄 Model-list fallbacks now come from the bundled model catalog instead
-  of hardcoded model ids
-- ⏳ Provider retries now happen per round, before any response text is
-  emitted, so retried requests never duplicate output
-- 📂 MLX models download to the HuggingFace Hub cache layout
-  (`~/.cache/huggingface/hub`); models downloaded by earlier versions need
-  re-downloading
+### New
+
+- Attach plain-text and Markdown files to a chat.
+- Connect to OpenCode with a provider preset, or add custom HTTP headers to provider connections, including `{sessionID}` for gateways that track conversations.
+- Set a default tool permission for an assistant or conversation, with overrides for individual tools.
+
+### Improved
+
+- Assistant settings and the conversation inspector are organized into focused tabs. Restore a conversation's settings from its assistant when needed.
+- Choose a provider's protocol directly, including OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini generateContent, and Ollama's native API.
+- Model controls show only supported reasoning and temperature options, with thinking-token budgets where applicable. Apple Intelligence appears as "on-device" in model pickers.
+- Context limits come from the model catalog, with a per-conversation override. Automatic compaction waits until a context limit is known.
+- Copy or regenerate the last response and compact a conversation from the app menus.
+
+### Fixed
+
+- Retried requests no longer repeat response text that has already appeared.
+- A provider's API-key requirement now follows its selected protocol.
+
+### Upgrade notes
+
+- Existing provider connections are removed on first launch and must be set up again. Vertex AI is no longer available; use Anthropic Messages for Anthropic models or Gemini generateContent for Gemini models.
+- Provider presets are now quick-fill templates for OpenAI, Anthropic, Mistral, OpenCode, and Ollama, plus a blank Custom option. Together, Google Gemini, OpenRouter, and Groq no longer have dedicated presets; configure them as custom providers where supported.
+- Previously downloaded MLX models must be downloaded again.
 
 ## 0.2.3 (8) (2026-06-11)
 
