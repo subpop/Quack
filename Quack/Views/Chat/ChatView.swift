@@ -14,6 +14,7 @@
 
 import SwiftUI
 import SwiftData
+import AppKit
 
 struct ChatView: View {
     @Environment(\.modelContext) private var modelContext
@@ -69,10 +70,14 @@ struct ChatView: View {
             }
             .navigationTitle(session.title)
             .navigationSubtitle(modelSubtitle)
-            .toolbar {
-                ToolbarItem(placement: .automatic) {
-                    contextManagementMenu
-                }
+            .onReceive(NotificationCenter.default.publisher(for: .copyLastResponse)) { _ in
+                copyLastResponse()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .regenerateLastResponse)) { _ in
+                regenerateLastResponse()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .compactConversation)) { _ in
+                compactConversation()
             }
     }
 
@@ -81,23 +86,27 @@ struct ChatView: View {
     private var messageList: some View {
         ScrollViewReader { proxy in
             ScrollView {
+                let displayedMessages = session.sortedMessages.filter { $0.role != .tool }
+
                 LazyVStack(spacing: 2) {
                     // Date header for first message
-                    if let first = session.sortedMessages.first {
+                    if let first = displayedMessages.first {
                         dateHeader(for: first.timestamp)
                     }
 
-                    // Filter out .tool role messages — their results are already
-                    // displayed inline within the preceding assistant message's
-                    // ToolCallView.
-                    ForEach(session.sortedMessages.filter { $0.role != .tool }) { message in
-                        MessageBubble(
-                            message: message,
-                            onResubmit: message.role == .user ? {
-                                resubmitMessage(message)
-                            } : nil
-                        )
-                        .id(message.id)
+                    // Tool results are displayed inline within ToolCallView.
+                    ForEach(displayedMessages.enumerated(), id: \.element.id) { index, message in
+                        if index > 0,
+                           message.timestamp.timeIntervalSince(displayedMessages[index - 1].timestamp) >= 15 * 60 {
+                            Text(message.timestamp, format: .dateTime.month(.abbreviated).day().hour().minute())
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity)
+                        }
+
+                        MessageBubble(message: message)
+                            .id(message.id)
                     }
 
                     // Streaming content (includes inline tool approval UI)
@@ -309,23 +318,43 @@ struct ChatView: View {
         }
     }
 
-    // MARK: - Context Management Menu
+    // MARK: - Conversation Compaction
 
-    @ViewBuilder
-    private var contextManagementMenu: some View {
-        Button("Compact Conversation", systemImage: "text.redaction") {
-            isCompacting = true
-            Task {
-                await chatService.compactConversation(
-                    in: session,
-                    modelContext: modelContext,
-                    providerService: providerService,
-                    profiles: profiles
-                )
-                isCompacting = false
-            }
+    private var canCompactConversation: Bool {
+        !isStreamingThisSession && !isCompacting && session.messages.count >= 3
+    }
+
+    private var latestAssistantResponse: ChatMessageRecord? {
+        session.sortedMessages.last { $0.role == .assistant && !$0.content.isEmpty }
+    }
+
+    private var latestUserMessage: ChatMessageRecord? {
+        session.sortedMessages.last { $0.role == .user }
+    }
+
+    private func copyLastResponse() {
+        guard let response = latestAssistantResponse else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(response.content, forType: .string)
+    }
+
+    private func regenerateLastResponse() {
+        guard !isStreamingThisSession, let message = latestUserMessage else { return }
+        resubmitMessage(message)
+    }
+
+    private func compactConversation() {
+        guard canCompactConversation else { return }
+        isCompacting = true
+        Task {
+            await chatService.compactConversation(
+                in: session,
+                modelContext: modelContext,
+                providerService: providerService,
+                profiles: profiles
+            )
+            isCompacting = false
         }
-        .disabled(isStreamingThisSession || isCompacting || session.messages.count < 3)
     }
 
     // MARK: - Actions

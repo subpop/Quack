@@ -17,10 +17,6 @@ import SwiftData
 
 struct MessageBubble: View {
     let message: ChatMessageRecord
-    var onResubmit: (() -> Void)? = nil
-
-    @State private var isHovering = false
-    @State private var hoverDispatch: DispatchWorkItem?
 
     var body: some View {
         switch message.role {
@@ -56,49 +52,11 @@ struct MessageBubble: View {
                     )
                     .foregroundStyle(.white)
             }
-
-            if isHovering {
-                HStack(spacing: 6) {
-                    if let onResubmit {
-                        Button {
-                            onResubmit()
-                        } label: {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.caption2)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .help("Resubmit this message and regenerate response")
-                    }
-
-                    Text(message.timestamp, style: .time)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 60)
         .padding(.horizontal, 16)
         .padding(.vertical, 2)
-        .onHover { hovering in
-            if hovering {
-                hoverDispatch?.cancel()
-                hoverDispatch = nil
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    isHovering = true
-                }
-            } else {
-                let work = DispatchWorkItem { [self] in
-                    withAnimation(.easeInOut(duration: 0.15)) {
-                        isHovering = false
-                    }
-                }
-                hoverDispatch = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
-            }
-        }
     }
 
     // MARK: - Assistant Message
@@ -144,45 +102,11 @@ struct MessageBubble: View {
                     MarkdownContentView(blocks: MarkdownRenderer.renderBlocks(message.content))
                 }
             }
-
-            // Metadata row: timestamp + token usage
-            if isHovering {
-                HStack(spacing: 8) {
-                    Text(message.timestamp, style: .time)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-
-                    if let input = message.inputTokens {
-                        tokenBadge("In: \(input)")
-                        if let output = message.outputTokens {
-                            tokenBadge("Out: \(output)")
-                        }
-                        if let reasoning = message.reasoningTokens, reasoning > 0 {
-                            tokenBadge("Think: \(reasoning)")
-                        }
-                    }
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.trailing, 60)
         .padding(.horizontal, 16)
         .padding(.vertical, 2)
-        .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.15)) {
-                isHovering = hovering
-            }
-        }
-    }
-
-    private func tokenBadge(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(.fill.tertiary, in: Capsule())
     }
 
     // MARK: - System Message

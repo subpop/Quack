@@ -176,6 +176,20 @@ struct QuackApp: App {
                 }
                 .disabled(!updater.canCheckForUpdates)
             }
+            CommandGroup(after: .pasteboard) {
+                Button("Copy Last Response") {
+                    NotificationCenter.default.post(name: .copyLastResponse, object: nil)
+                }
+            }
+            CommandMenu("Conversation") {
+                Button("Regenerate Last Response") {
+                    NotificationCenter.default.post(name: .regenerateLastResponse, object: nil)
+                }
+
+                Button("Compact Conversation") {
+                    NotificationCenter.default.post(name: .compactConversation, object: nil)
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Chat") {
                     NotificationCenter.default.post(name: .newChat, object: nil)
@@ -228,6 +242,9 @@ struct QuackApp: App {
 extension Notification.Name {
     static let newChat = Notification.Name("newChat")
     static let newChatWithOptions = Notification.Name("newChatWithOptions")
+    static let copyLastResponse = Notification.Name("copyLastResponse")
+    static let regenerateLastResponse = Notification.Name("regenerateLastResponse")
+    static let compactConversation = Notification.Name("compactConversation")
     static let exportTranscript = Notification.Name("exportTranscript")
 }
 
