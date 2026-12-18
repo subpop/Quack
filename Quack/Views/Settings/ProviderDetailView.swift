@@ -226,6 +226,8 @@ struct ProviderDetailSheet: View {
             Button("Delete\u{2026}", role: .destructive) {
                 showingDeleteConfirmation = true
             }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
             Spacer()
             Button("Done") {
                 dismiss()
